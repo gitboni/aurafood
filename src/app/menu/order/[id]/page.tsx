@@ -14,24 +14,24 @@ const STATUS_MAP = {
     label: "Pedido Recibido",
     description: "Tu pedido fue recibido y está en cola",
     icon: Clock,
-    color: "text-yellow-500",
-    bg: "bg-yellow-50 dark:bg-yellow-950",
+    color: "text-warning",
+    bg: "bg-warning/10 dark:bg-warning/15",
     pulse: true,
   },
   preparing: {
     label: "Preparando tu pedido",
     description: "El chef está trabajando en tu orden",
     icon: ChefHat,
-    color: "text-blue-500",
-    bg: "bg-blue-50 dark:bg-blue-950",
+    color: "text-info",
+    bg: "bg-info/10 dark:bg-info/15",
     pulse: false,
   },
   ready: {
     label: "¡Tu pedido está listo!",
     description: "Pasa a recogerlo",
     icon: CheckCircle2,
-    color: "text-green-500",
-    bg: "bg-green-50 dark:bg-green-950",
+    color: "text-success",
+    bg: "bg-success/10 dark:bg-success/15",
     pulse: false,
   },
   delivered: {
@@ -46,8 +46,8 @@ const STATUS_MAP = {
     label: "Cancelado",
     description: "Este pedido fue cancelado",
     icon: Clock,
-    color: "text-red-500",
-    bg: "bg-red-50 dark:bg-red-950",
+    color: "text-destructive",
+    bg: "bg-destructive/10 dark:bg-destructive/15",
     pulse: false,
   },
 };
@@ -137,7 +137,7 @@ export default function OrderTrackingPage() {
 
   if (!order) {
     return (
-      <main className="flex-1 flex items-center justify-center min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 dark:from-gray-900 dark:to-gray-800">
+      <main className="flex-1 flex items-center justify-center min-h-screen bg-gradient-to-br from-warning/15 to-warning/15 dark:from-background dark:to-background">
         <div className="text-center space-y-4">
           <p className="text-xl font-semibold">Pedido no encontrado</p>
           <Link href="/menu">
@@ -158,7 +158,7 @@ export default function OrderTrackingPage() {
   const showEta = (order.status === "pending" || order.status === "preparing") && remaining != null;
 
   return (
-    <main className="flex-1 flex flex-col items-center min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 dark:from-gray-900 dark:to-gray-800 p-6">
+    <main className="flex-1 flex flex-col items-center min-h-screen bg-gradient-to-br from-warning/15 to-warning/15 dark:from-background dark:to-background p-6">
       <div className="max-w-md w-full space-y-6">
         <div className="text-center">
           <h1 className="text-xl font-bold">🍽️ AuraFood</h1>
@@ -181,7 +181,7 @@ export default function OrderTrackingPage() {
 
         {/* ETA */}
         {showEta && (
-          <Card className="bg-white/70 dark:bg-slate-900/70 backdrop-blur border-orange-200 dark:border-slate-700">
+          <Card className="bg-white/70 dark:bg-background backdrop-blur border-warning/30 dark:border-border">
             <CardContent className="p-4 flex items-center gap-3">
               <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                 <Timer className="h-5 w-5 text-primary" />

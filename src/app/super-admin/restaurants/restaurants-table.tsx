@@ -212,8 +212,8 @@ export function RestaurantsTable({ initial }: { initial: Restaurant[] }) {
                       variant="ghost"
                       className={`h-8 w-8 ${
                         r.status === "active"
-                          ? "text-red-500 hover:bg-red-500/10"
-                          : "text-emerald-600 hover:bg-emerald-500/10"
+                          ? "text-destructive hover:bg-destructive/10"
+                          : "text-success hover:bg-success/10"
                       }`}
                       title={r.status === "active" ? "Suspender" : "Reactivar"}
                       onClick={() => toggleStatus(r)}

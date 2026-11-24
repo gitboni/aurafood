@@ -4,15 +4,15 @@
 export function PlanBadge({ plan }: { plan: string }) {
   const styles: Record<string, string> = {
     trial:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+      "bg-warning/10 text-warning dark:bg-warning/40 dark:text-warning",
     free: "bg-muted text-muted-foreground",
     pro: "bg-primary/10 text-primary",
     enterprise:
-      "bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300",
+      "bg-primary/10 text-primary dark:bg-primary/40 dark:text-primary",
   };
   return (
     <span
-      className={`text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wide ${
+      className={`text-[11px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wide ${
         styles[plan] ?? "bg-muted text-muted-foreground"
       }`}
     >
@@ -24,16 +24,16 @@ export function PlanBadge({ plan }: { plan: string }) {
 export function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
     active:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+      "bg-success/10 text-success dark:bg-success/40 dark:text-success",
     past_due:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+      "bg-warning/10 text-warning dark:bg-warning/40 dark:text-warning",
     suspended:
-      "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300",
+      "bg-destructive/10 text-destructive dark:bg-destructive/40 dark:text-destructive",
     cancelled: "bg-muted text-muted-foreground",
   };
   return (
     <span
-      className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+      className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${
         styles[status] ?? "bg-muted text-muted-foreground"
       }`}
     >

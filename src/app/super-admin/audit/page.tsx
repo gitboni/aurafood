@@ -17,11 +17,11 @@ type AuditRow = {
 };
 
 const ACTION_STYLES: Record<string, string> = {
-  create: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  update: "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
-  delete: "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300",
-  refund: "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
-  cancel: "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+  create: "bg-success/10 text-success dark:bg-success/40 dark:text-success",
+  update: "bg-info/10 text-info dark:bg-info/40 dark:text-info",
+  delete: "bg-destructive/10 text-destructive dark:bg-destructive/40 dark:text-destructive",
+  refund: "bg-destructive/10 text-destructive dark:bg-destructive/40 dark:text-destructive",
+  cancel: "bg-warning/10 text-warning dark:bg-warning/40 dark:text-warning",
   login: "bg-muted text-muted-foreground",
 };
 
@@ -75,7 +75,7 @@ export default async function GlobalAuditPage() {
             return (
               <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <Badge
-                  className={`shrink-0 ${ACTION_STYLES[e.action] ?? "bg-muted text-muted-foreground"} border-0 text-[10px]`}
+                  className={`shrink-0 ${ACTION_STYLES[e.action] ?? "bg-muted text-muted-foreground"} border-0 text-[11px]`}
                 >
                   {e.action}
                 </Badge>

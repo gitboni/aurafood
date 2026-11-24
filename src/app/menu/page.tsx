@@ -352,7 +352,7 @@ export default function MenuPage() {
         {/* Product grid skeleton */}
         <div className="max-w-lg mx-auto w-full px-4 pt-5">
           <div className="h-6 w-32 rounded bg-muted animate-pulse mb-4" />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="rounded-xl border border-border overflow-hidden bg-card">
                 <div className="aspect-[4/3] bg-muted animate-pulse" />
@@ -388,15 +388,7 @@ export default function MenuPage() {
     ?? null;
 
   return (
-    <main className="flex-1 flex flex-col bg-gradient-to-br from-primary/5 to-gold/5 min-h-screen relative overflow-hidden">
-      {/* Hero blur backdrop */}
-      {heroImg && (
-        <div
-          className="hero-blur-bg"
-          style={{ backgroundImage: `url(${heroImg})` }}
-          aria-hidden="true"
-        />
-      )}
+    <main className="flex-1 flex flex-col bg-background min-h-screen relative overflow-x-hidden">
       {/* ── Sticky header ── */}
       <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
@@ -432,7 +424,7 @@ export default function MenuPage() {
                 <ShoppingCart className="h-4 w-4" />
                 <span className="hidden sm:inline">Carrito</span>
                 {cartCount > 0 && (
-                  <Badge className="absolute -top-2 -right-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-[10px] text-primary-foreground">
+                  <Badge className="absolute -top-2 -right-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-[11px] text-primary-foreground">
                     {cartCount}
                   </Badge>
                 )}
@@ -490,11 +482,22 @@ export default function MenuPage() {
       <div className="max-w-lg mx-auto w-full px-4 pb-32 pt-5 space-y-8">
         {/* Hero */}
         {!search && (
-          <div className="text-center space-y-1">
-            <h2 className="font-display text-4xl font-medium tracking-tight text-primary">{restaurantName}</h2>
-            <p className="text-sm text-muted-foreground">
-              Explora nuestro menú y haz tu pedido
-            </p>
+          <div className="relative overflow-hidden rounded-2xl bg-primary text-primary-foreground shadow-soft">
+            {heroImg && (
+              <Image src={heroImg} alt="" fill priority className="object-cover" sizes="(max-width: 512px) 100vw, 512px" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/5" />
+            <div className="relative flex min-h-40 flex-col justify-end p-5 text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-white/75">
+                {lang === "en" ? "Welcome" : "Bienvenido"}
+              </p>
+              <h2 className="font-display text-3xl font-medium leading-tight tracking-tight">{restaurantName}</h2>
+              <p className="mt-1 text-sm text-white/80">
+                {qrOrdering
+                  ? (lang === "en" ? "Pick your dishes and order from your table." : "Elige tus platos y pide desde tu mesa.")
+                  : (lang === "en" ? "Browse our menu." : "Explora nuestro menú.")}
+              </p>
+            </div>
           </div>
         )}
 
@@ -509,7 +512,7 @@ export default function MenuPage() {
                 No se encontraron productos
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
                 {searchResults.map((p) => (
                   <ProductCard
                     key={p.id}
@@ -549,7 +552,7 @@ export default function MenuPage() {
                         <div className="p-3 flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <p className="font-display font-semibold text-sm leading-snug">{c.name}</p>
-                            <Badge className="bg-gold/20 text-gold-foreground border-0 text-[10px] shrink-0">COMBO</Badge>
+                            <Badge className="bg-gold/20 text-gold-foreground border-0 text-[11px] shrink-0">COMBO</Badge>
                           </div>
                           {c.combo_items && c.combo_items.length > 0 && (
                             <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
@@ -584,7 +587,7 @@ export default function MenuPage() {
                   {featured.map((p) => (
                     <Card
                       key={p.id}
-                      className="min-w-[148px] max-w-[148px] overflow-hidden shrink-0 snap-start hover:shadow-lg hover:scale-[1.03] transition-all duration-300"
+                      className="min-w-[156px] max-w-[156px] overflow-hidden shrink-0 snap-start transition-shadow hover:shadow-soft"
                     >
                       {p.image_url && (
                         <div className="relative h-24 overflow-hidden bg-muted">
@@ -605,10 +608,10 @@ export default function MenuPage() {
                         </p>
                         <Button
                           size="sm"
-                          className="w-full h-6 text-[10px] bg-primary hover:bg-primary/90 text-white"
-                          onClick={() => addItem(p)}
+                          className="w-full h-8 text-xs"
+                          onClick={() => handleAdd(p)}
                         >
-                          <Plus className="h-2.5 w-2.5 mr-1" />
+                          <Plus className="h-3 w-3 mr-1" />
                           {lang === "en" ? "Add" : "Agregar"}
                         </Button>
                       </div>
@@ -631,7 +634,7 @@ export default function MenuPage() {
                     {cat.description}
                   </p>
                 )}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
                   {catItems.map((p) => (
                     <ProductCard
                       key={p.id}
@@ -657,16 +660,17 @@ export default function MenuPage() {
 
       {/* ── Floating cart ── */}
       {qrOrdering && cartCount > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-4 pt-6">
           <Button
             size="lg"
-            className="bg-primary hover:bg-primary/90 text-white shadow-2xl shadow-primary/25 rounded-full px-8 gap-3 h-12"
+            className="mx-auto flex h-14 w-full max-w-lg items-center gap-3 rounded-2xl px-5 shadow-soft"
             onClick={() => setCartOpen(true)}
           >
-            <ShoppingCart className="h-5 w-5" />
-            <span className="font-bold">{cartCount} items</span>
-            <Separator orientation="vertical" className="h-4 bg-primary-foreground/30" />
-            <span className="font-bold">${cartTotal.toFixed(2)}</span>
+            <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-primary-foreground/20 px-2 text-sm font-bold tabular-nums">
+              {cartCount}
+            </span>
+            <span className="flex-1 text-left font-semibold">{lang === "en" ? "View order" : "Ver pedido"}</span>
+            <span className="font-display text-lg font-semibold tabular-nums">${cartTotal.toFixed(2)}</span>
           </Button>
         </div>
       )}
@@ -682,7 +686,7 @@ export default function MenuPage() {
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[92vh] flex flex-col">
           <SheetHeader>
-            <SheetTitle>Tu Pedido ({cartCount} items)</SheetTitle>
+            <SheetTitle className="font-display text-2xl font-medium">Tu pedido <span className="text-base text-muted-foreground font-sans">· {cartCount} {cartCount === 1 ? "producto" : "productos"}</span></SheetTitle>
           </SheetHeader>
 
           <ScrollArea className="flex-1 px-4 mt-2">
@@ -883,7 +887,7 @@ export default function MenuPage() {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="text-lg font-extrabold mb-3 flex items-center gap-2">
+    <h3 className="font-display text-xl font-medium tracking-tight mb-3 flex items-center gap-2">
       {children}
     </h3>
   );
@@ -926,7 +930,7 @@ function ProductCard({
   };
 
   return (
-    <Card className="group overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col">
+    <Card className="group overflow-hidden transition-shadow hover:shadow-soft flex flex-col">
       {/* Image → detail sheet */}
       <Dialog>
         <DialogTrigger className="relative block w-full aspect-[4/3] bg-muted overflow-hidden shrink-0 cursor-pointer group-hover:bg-muted/70 transition-colors text-4xl">
@@ -938,7 +942,7 @@ function ProductCard({
             </span>
           )}
           {p.featured && (
-            <Badge className="absolute top-1.5 left-1.5 bg-primary text-primary-foreground text-[10px] px-1.5 py-0 shadow-sm gap-1">
+            <Badge className="absolute top-1.5 left-1.5 bg-primary text-primary-foreground text-[11px] px-1.5 py-0 shadow-sm gap-1">
               <Star className="h-2.5 w-2.5" fill="currentColor" /> {lang === "en" ? "Featured" : "Destacado"}
             </Badge>
           )}
@@ -978,7 +982,7 @@ function ProductCard({
               </div>
             )}
             {p.allergens && (
-              <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg px-2.5 py-1.5">
+              <p className="text-xs text-warning dark:text-warning bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning/30 rounded-lg px-2.5 py-1.5">
                 ⚠️ {lang === "en" ? "Allergens" : "Alérgenos"}: {p.allergens}
               </p>
             )}
@@ -995,7 +999,7 @@ function ProductCard({
           {tags.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1">
               {tags.slice(0, 3).map((t) => (
-                <span key={t!.value} className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${t!.className}`} title={lang === "en" ? t!.label_en : t!.label}>
+                <span key={t!.value} className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${t!.className}`} title={lang === "en" ? t!.label_en : t!.label}>
                   {t!.emoji}
                 </span>
               ))}
@@ -1009,23 +1013,23 @@ function ProductCard({
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-1">
-          <p className="font-display text-primary font-bold text-base tabular">${p.price.toFixed(2)}</p>
+        <div className="space-y-2 pt-1">
+          <p className="font-display text-primary font-semibold text-lg leading-none tabular">${p.price.toFixed(2)}</p>
           {readOnly ? null : cartItem && !hasModifiers ? (
-            <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-0.5">
-              <Button size="icon" variant="ghost" className="h-7 w-7 rounded-md hover:bg-background shadow-sm" onClick={onDec}>
-                <Minus className="h-3 w-3" />
-              </Button>
-              <span className="w-5 text-center text-xs font-bold">{cartItem.quantity}</span>
-              <Button size="icon" variant="ghost" className="h-7 w-7 rounded-md hover:bg-background shadow-sm" onClick={onInc}>
-                <Plus className="h-3 w-3" />
-              </Button>
+            <div className="flex h-9 items-center justify-between rounded-lg border bg-background">
+              <button type="button" aria-label="Quitar uno" className="flex h-9 w-10 items-center justify-center text-muted-foreground hover:text-foreground" onClick={onDec}>
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="text-sm font-semibold tabular-nums">{cartItem.quantity}</span>
+              <button type="button" aria-label="Agregar uno" className="flex h-9 w-10 items-center justify-center text-muted-foreground hover:text-foreground" onClick={onInc}>
+                <Plus className="h-3.5 w-3.5" />
+              </button>
             </div>
           ) : (
             <Button
               size="sm"
-              className={`h-7 text-xs text-white px-2.5 transition-all active:scale-90 ${
-                justAdded ? "bg-green-500 hover:bg-green-500" : "bg-primary hover:bg-primary/90"
+              className={`h-9 w-full text-xs transition-all active:scale-95 ${
+                justAdded ? "bg-success text-success-foreground hover:bg-success/90" : ""
               }`}
               onClick={handleAdd}
             >

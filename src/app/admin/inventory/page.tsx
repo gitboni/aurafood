@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Ingredient, StockMovement } from "@/lib/types";
 import {
-  Home, Plus, Pencil, Trash2, LogOut, Loader2, AlertCircle,
+  Plus, Pencil, Trash2, Loader2, AlertCircle,
   Package, TrendingDown, TrendingUp, AlertTriangle, History, ShoppingCart, X,
   Search, Download, DollarSign, Flame,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -387,15 +386,15 @@ export default function InventoryPage() {
     waste: "Merma",
   };
   const MOVE_COLOR: Record<string, string> = {
-    sale: "text-red-600",
-    waste: "text-amber-600",
-    purchase: "text-green-600",
-    adjustment: "text-blue-600",
+    sale: "text-destructive",
+    waste: "text-warning",
+    purchase: "text-success",
+    adjustment: "text-info",
   };
 
   if (loading) return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="h-9 w-9 rounded-md bg-muted animate-pulse" />
         <div className="h-5 w-32 rounded bg-muted animate-pulse" />
       </header>
@@ -425,7 +424,7 @@ export default function InventoryPage() {
 
   if (needsSetup) return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 bg-background">
-      <Package className="h-12 w-12 text-emerald-500" />
+      <Package className="h-12 w-12 text-success" />
       <h2 className="text-xl font-bold">Configura las tablas de inventario</h2>
       <p className="text-muted-foreground text-center max-w-md">
         Las tablas de inventario aún no existen en Supabase. Ve a{" "}
@@ -449,23 +448,15 @@ export default function InventoryPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Package className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Inventario</h1>
-        <ThemeToggle />
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Package className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Inventario</h1>
         <div className="flex-1" />
         <Button variant="outline" onClick={openPurchase}>
           <ShoppingCart className="h-4 w-4 mr-2" /> Registrar Compra
         </Button>
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Agregar Ingrediente
-        </Button>
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut();
-          window.location.href = "/login";
-        }}>
-          <LogOut className="h-5 w-5" />
         </Button>
       </header>
 
@@ -483,10 +474,10 @@ export default function InventoryPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Stock bajo</CardTitle>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-warning/10 text-warning dark:text-warning"><AlertTriangle className="h-3.5 w-3.5" /></span>
             </CardHeader>
             <CardContent>
-              <div className={`text-2xl font-bold tabular-nums ${lowStock.length > 0 ? "text-amber-600 dark:text-amber-400" : ""}`}>
+              <div className={`text-2xl font-bold tabular-nums ${lowStock.length > 0 ? "text-warning dark:text-warning" : ""}`}>
                 {lowStock.length}
               </div>
             </CardContent>
@@ -501,19 +492,19 @@ export default function InventoryPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Compras del mes</CardTitle>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><ShoppingCart className="h-3.5 w-3.5" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success/10 text-success dark:text-success"><ShoppingCart className="h-3.5 w-3.5" /></span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${monthPurchasesValue.toFixed(2)}</div>
+              <div className="text-2xl font-bold tabular-nums text-success dark:text-success">${monthPurchasesValue.toFixed(2)}</div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mermas del mes</CardTitle>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/10 text-red-600 dark:text-red-400"><Flame className="h-3.5 w-3.5" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-destructive/10 text-destructive dark:text-destructive"><Flame className="h-3.5 w-3.5" /></span>
             </CardHeader>
             <CardContent>
-              <div className={`text-2xl font-bold tabular-nums ${monthWasteValue > 0 ? "text-red-600 dark:text-red-400" : ""}`}>
+              <div className={`text-2xl font-bold tabular-nums ${monthWasteValue > 0 ? "text-destructive dark:text-destructive" : ""}`}>
                 ${monthWasteValue.toFixed(2)}
               </div>
             </CardContent>
@@ -526,7 +517,7 @@ export default function InventoryPage() {
             <TabsTrigger value="movements">
               Movimientos
               {lowStock.length > 0 && (
-                <Badge className="ml-2 bg-amber-500 text-white text-[10px]">{lowStock.length} bajo</Badge>
+                <Badge className="ml-2 bg-warning text-warning-foreground text-[11px]">{lowStock.length} bajo</Badge>
               )}
             </TabsTrigger>
           </TabsList>
@@ -534,7 +525,7 @@ export default function InventoryPage() {
           {/* ── Ingredients tab ── */}
           <TabsContent value="ingredients" className="mt-4 space-y-3">
             {lowStock.length > 0 && (
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <div className="p-3 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning/30 rounded-lg flex items-center gap-2 text-sm text-warning dark:text-warning">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>Stock bajo: <strong>{lowStock.map((i) => i.name).join(", ")}</strong></span>
               </div>
@@ -582,19 +573,19 @@ export default function InventoryPage() {
                 const isLow = ing.min_stock > 0 && ing.stock <= ing.min_stock;
                 const value = ing.stock * ing.cost_per_unit;
                 return (
-                  <Card key={ing.id} className={isLow ? "border-amber-400" : ""}>
+                  <Card key={ing.id} className={isLow ? "border-warning/60" : ""}>
                     <CardContent className="flex items-center gap-3 p-4">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="font-semibold truncate">{ing.name}</p>
                           {isLow && (
-                            <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-0 text-[10px]">
+                            <Badge className="bg-warning/10 text-warning dark:bg-warning/40 dark:text-warning border-0 text-[11px]">
                               Stock bajo
                             </Badge>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-sm">
-                          <span className={`font-bold tabular-nums ${isLow ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                          <span className={`font-bold tabular-nums ${isLow ? "text-warning dark:text-warning" : "text-success dark:text-success"}`}>
                             {ing.stock.toLocaleString("es-MX", { maximumFractionDigits: 3 })} {ing.unit}
                           </span>
                           {ing.min_stock > 0 && (
@@ -686,7 +677,7 @@ export default function InventoryPage() {
                 const isPositive = m.quantity > 0;
                 return (
                   <div key={m.id} className="flex items-center gap-3 p-3 bg-card border rounded-lg">
-                    <div className={`shrink-0 ${isPositive ? "text-green-600" : "text-red-500"}`}>
+                    <div className={`shrink-0 ${isPositive ? "text-success" : "text-destructive"}`}>
                       {isPositive ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -924,14 +915,14 @@ export default function InventoryPage() {
             <Separator />
             <div className="flex justify-between items-center font-bold text-lg">
               <span>Total compra</span>
-              <span className="text-emerald-600">${purchaseTotal.toFixed(2)}</span>
+              <span className="text-success">${purchaseTotal.toFixed(2)}</span>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowPurchase(false)}>
                 Cancelar
               </Button>
               <Button
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="flex-1 bg-success hover:bg-success/90 text-success-foreground"
                 disabled={savingPurchase}
                 onClick={savePurchase}
               >

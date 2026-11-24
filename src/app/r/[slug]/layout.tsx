@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { ShieldCheck, LogOut } from "lucide-react";
 import { stopImpersonating } from "@/app/super-admin/restaurants/actions";
@@ -15,10 +15,7 @@ export async function generateMetadata({
   const { slug } = await params;
   let name = "AuraFood";
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = createAdminClient();
     const { data } = await supabase
       .from("restaurants")
       .select("name")
@@ -55,10 +52,7 @@ export default async function TenantLayout({
 
   // Validación con anon key (no necesita sesión)
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("restaurants")
       .select("slug, name, status")
@@ -113,10 +107,7 @@ export default async function TenantLayout({
   // ── Anuncio global activo (lectura pública por RLS)
   let announcement: { message: string; type: string } | null = null;
   try {
-    const supabaseAnon = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabaseAnon = await createServerClient();
     const { data } = await supabaseAnon
       .from("announcements")
       .select("message, type")
@@ -130,10 +121,10 @@ export default async function TenantLayout({
   }
 
   const annStyles: Record<string, string> = {
-    info: "bg-sky-500/90 text-white",
-    warning: "bg-amber-500/90 text-white",
-    maintenance: "bg-violet-500/90 text-white",
-    success: "bg-emerald-500/90 text-white",
+    info: "bg-info/90 text-white",
+    warning: "bg-warning/90 text-white",
+    maintenance: "bg-primary/90 text-white",
+    success: "bg-success/90 text-white",
   };
   const annEmoji: Record<string, string> = {
     info: "💬", warning: "⚠️", maintenance: "🛠️", success: "✨",

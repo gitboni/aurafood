@@ -5,9 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { NCFSequence, NCFType, NCF_LABELS } from "@/lib/types";
 import { useTenantId } from "@/lib/tenant-client";
 import {
-  Home, LogOut, Plus, Pencil, Trash2, FileText, AlertTriangle, Calendar, CheckCircle2,
+  Plus, Pencil, Trash2, FileText, AlertTriangle, Calendar, CheckCircle2,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,7 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 
 const NCF_TYPES_AVAILABLE: NCFType[] = ["B01", "B02", "B14", "B15", "B03", "B04"];
@@ -109,50 +107,45 @@ export default function NCFAdminPage() {
   }
 
   function statusOf(seq: NCFSequence): { label: string; cls: string; icon: typeof CheckCircle2 } {
-    if (!seq.active) return { label: "Inactiva", cls: "bg-gray-200 text-gray-700", icon: AlertTriangle };
+    if (!seq.active) return { label: "Inactiva", cls: "bg-muted text-foreground", icon: AlertTriangle };
     if (seq.expires_at && new Date(seq.expires_at) < new Date()) {
-      return { label: "Vencida", cls: "bg-red-100 text-red-700", icon: AlertTriangle };
+      return { label: "Vencida", cls: "bg-destructive/10 text-destructive", icon: AlertTriangle };
     }
     if (seq.current >= seq.range_end) {
-      return { label: "Agotada", cls: "bg-red-100 text-red-700", icon: AlertTriangle };
+      return { label: "Agotada", cls: "bg-destructive/10 text-destructive", icon: AlertTriangle };
     }
     const remaining = seq.range_end - seq.current;
     const total = seq.range_end - seq.range_start + 1;
     if (remaining / total < 0.1) {
-      return { label: "Baja", cls: "bg-yellow-100 text-yellow-800", icon: AlertTriangle };
+      return { label: "Baja", cls: "bg-warning/10 text-warning", icon: AlertTriangle };
     }
-    return { label: "Activa", cls: "bg-green-100 text-green-700", icon: CheckCircle2 };
+    return { label: "Activa", cls: "bg-success/10 text-success", icon: CheckCircle2 };
   }
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <FileText className="h-5 w-5 text-primary" />
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><FileText className="h-[18px] w-[18px]" /></span>
         <div>
-          <h1 className="text-xl font-bold">NCF — Comprobantes Fiscales</h1>
+          <h1 className="font-display text-2xl font-medium tracking-tight">NCF — Comprobantes Fiscales</h1>
           <p className="text-xs text-muted-foreground">Secuencias autorizadas por la DGII</p>
         </div>
         <div className="flex-1" />
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Nueva Secuencia
         </Button>
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-5xl mx-auto p-6 space-y-6">
         {/* Info card */}
-        <Card className="bg-blue-50 dark:bg-blue-950/30 border-blue-200">
+        <Card className="bg-info/10 dark:bg-info/30 border-info/30">
           <CardContent className="p-4 text-sm space-y-1">
-            <p className="font-bold text-blue-700 dark:text-blue-300">📋 Sobre los NCF</p>
-            <p className="text-blue-700 dark:text-blue-300">
+            <p className="font-bold text-info dark:text-info">📋 Sobre los NCF</p>
+            <p className="text-info dark:text-info">
               Los <strong>Números de Comprobante Fiscal</strong> son rangos asignados por la DGII.
               Cada venta consume un NCF. Tipos comunes:
             </p>
-            <ul className="list-disc pl-5 text-blue-600 dark:text-blue-400 text-xs space-y-0.5 mt-1">
+            <ul className="list-disc pl-5 text-info dark:text-info text-xs space-y-0.5 mt-1">
               <li><strong>B01</strong> — Crédito Fiscal (cliente con RNC pide factura formal)</li>
               <li><strong>B02</strong> — Consumidor Final (la mayoría de ventas al público)</li>
               <li><strong>B14</strong> — Régimen Especial</li>
@@ -243,11 +236,11 @@ export default function NCFAdminPage() {
                       <div className="space-y-1">
                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                           <div
-                            className={`h-full transition-all ${pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-yellow-500" : "bg-green-500"}`}
+                            className={`h-full transition-all ${pct >= 90 ? "bg-destructive" : pct >= 70 ? "bg-warning" : "bg-success"}`}
                             style={{ width: `${Math.min(100, pct)}%` }}
                           />
                         </div>
-                        <p className="text-[10px] text-muted-foreground text-right">{pct}% consumido</p>
+                        <p className="text-[11px] text-muted-foreground text-right">{pct}% consumido</p>
                       </div>
 
                       <Button

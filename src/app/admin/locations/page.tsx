@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Location } from "@/lib/types";
-import { Home, LogOut, Loader2, Plus, Pencil, Trash2, MapPin, Eye, EyeOff, AlertCircle } from "lucide-react";
-import Link from "next/link";
+import { Loader2, Plus, Pencil, Trash2, MapPin, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -101,17 +100,13 @@ export default function LocationsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <MapPin className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Sucursales</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><MapPin className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Sucursales</h1>
         <div className="flex-1" />
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Nueva Sucursal
         </Button>
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-4xl mx-auto p-6">
@@ -130,7 +125,7 @@ export default function LocationsPage() {
                     <div className="flex items-center gap-2">
                       <p className="font-semibold">{loc.name}</p>
                       {activeId === loc.id && (
-                        <Badge className="bg-primary/10 text-primary border-0 text-[10px]">Activa</Badge>
+                        <Badge className="bg-primary/10 text-primary border-0 text-[11px]">Activa</Badge>
                       )}
                     </div>
                     {loc.address && <p className="text-xs text-muted-foreground truncate">{loc.address}</p>}

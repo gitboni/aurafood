@@ -117,7 +117,7 @@ export function BillingModal({ order, onClose, onPrint }: Props) {
           </div>
 
           {order.notes && (
-            <p className="text-xs bg-yellow-50 border border-yellow-200 text-yellow-800 p-2.5 rounded-lg">
+            <p className="text-xs bg-warning/10 border border-warning/30 text-warning p-2.5 rounded-lg">
               {order.notes}
             </p>
           )}
@@ -166,13 +166,13 @@ export function BillingModal({ order, onClose, onPrint }: Props) {
                 className="text-lg h-12"
               />
               {paid > 0 && paid >= total && (
-                <div className="flex justify-between font-bold text-green-700 bg-green-50 border border-green-200 px-3 py-2 rounded-lg text-lg">
+                <div className="flex justify-between font-bold text-success bg-success/10 border border-success/30 px-3 py-2 rounded-lg text-lg">
                   <span>Cambio:</span>
                   <span>${(paid - total).toFixed(2)}</span>
                 </div>
               )}
               {paid > 0 && paid < total && (
-                <div className="flex justify-between font-medium text-destructive bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                <div className="flex justify-between font-medium text-destructive bg-destructive/10 border border-destructive/30 px-3 py-2 rounded-lg">
                   <span>Falta:</span>
                   <span>${(total - paid).toFixed(2)}</span>
                 </div>
@@ -196,8 +196,8 @@ export function BillingModal({ order, onClose, onPrint }: Props) {
             </select>
 
             {needsCustomerData && (
-              <div className="space-y-2 p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl">
-                <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+              <div className="space-y-2 p-3 bg-info/10 dark:bg-info/30 border border-info/30 dark:border-info/30 rounded-xl">
+                <p className="text-xs font-semibold text-info dark:text-info">
                   Datos del cliente para {NCF_LABELS[ncfType]}
                 </p>
                 <div className="flex gap-2">

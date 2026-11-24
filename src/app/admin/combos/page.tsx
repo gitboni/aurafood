@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Combo, ComboItem, Product } from "@/lib/types";
 import {
-  Home, LogOut, Plus, Pencil, Trash2, Package2, Star, Eye, EyeOff, X,
+  Plus, Pencil, Trash2, Package2, Star, Eye, EyeOff, X,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,7 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 import { useTenantId } from "@/lib/tenant-client";
 
@@ -120,18 +118,13 @@ export default function CombosPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Package2 className="h-5 w-5 text-pink-500" />
-        <h1 className="text-xl font-bold">Combos / Paquetes</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Package2 className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Combos / Paquetes</h1>
         <div className="flex-1" />
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Nuevo Combo
         </Button>
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-4xl mx-auto p-6">
@@ -150,7 +143,7 @@ export default function CombosPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="font-bold">{c.name}</p>
-                      {c.featured && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />}
+                      {c.featured && <Star className="h-3 w-3 text-warning fill-warning" />}
                     </div>
                     {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
                     <p className="text-primary font-bold text-lg mt-1">${c.price.toFixed(2)}</p>
@@ -214,7 +207,7 @@ export default function CombosPage() {
               <div><Label>Precio del combo</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" /></div>
               <div className="flex items-end pb-2">
                 {regularTotal > 0 && savings > 0 && (
-                  <p className="text-xs text-green-600">Por separado: ${regularTotal.toFixed(2)} · Ahorro: ${savings.toFixed(2)}</p>
+                  <p className="text-xs text-success">Por separado: ${regularTotal.toFixed(2)} · Ahorro: ${savings.toFixed(2)}</p>
                 )}
               </div>
             </div>

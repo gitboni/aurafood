@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Customer } from "@/lib/types";
-import { Home, LogOut, Loader2, Users, Search, Crown, TrendingUp, DollarSign, Phone } from "lucide-react";
-import Link from "next/link";
+import { Loader2, Users, Search, Crown, TrendingUp, DollarSign, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -71,14 +70,10 @@ export default function CustomersPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Users className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Clientes</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Users className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Clientes</h1>
         <div className="flex-1" />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-5xl mx-auto p-6 space-y-6">
@@ -93,7 +88,7 @@ export default function CustomersPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm text-muted-foreground">Gastado total</CardTitle>
-              <DollarSign className="h-4 w-4 text-green-500" />
+              <DollarSign className="h-4 w-4 text-success" />
             </CardHeader>
             <CardContent><div className="text-2xl font-bold">${totalSpend.toFixed(0)}</div></CardContent>
           </Card>
@@ -133,7 +128,7 @@ export default function CustomersPage() {
                   <TableRow key={c.id}>
                     <TableCell className="w-8">
                       {i < 3 && search === "" ? (
-                        <Crown className={`h-4 w-4 ${i === 0 ? "text-yellow-500" : i === 1 ? "text-gray-400" : "text-amber-700"}`} />
+                        <Crown className={`h-4 w-4 ${i === 0 ? "text-warning" : i === 1 ? "text-muted-foreground" : "text-warning"}`} />
                       ) : null}
                     </TableCell>
                     <TableCell className="font-medium">
@@ -152,7 +147,7 @@ export default function CustomersPage() {
                     <TableCell className="text-right font-semibold">${Number(c.total_spent).toFixed(2)}</TableCell>
                     <TableCell className="text-right">
                       {Number(c.loyalty_points) > 0 ? (
-                        <Badge className="bg-amber-100 text-amber-800 border-0">{Number(c.loyalty_points)} pts</Badge>
+                        <Badge className="bg-warning/10 text-warning border-0">{Number(c.loyalty_points)} pts</Badge>
                       ) : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">

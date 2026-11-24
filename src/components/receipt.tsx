@@ -21,11 +21,11 @@ const PM_LABELS: Record<PaymentMethod, string> = {
 const R_WEBSITE = process.env.NEXT_PUBLIC_RESTAURANT_WEBSITE ?? "";
 
 function Line() {
-  return <div className="border-t border-dashed border-gray-300 my-2" />;
+  return <div className="border-t border-dashed border-border my-2" />;
 }
 
 function DoubleLine() {
-  return <div className="border-t-2 border-gray-400 my-2" />;
+  return <div className="border-t-2 border-border my-2" />;
 }
 
 function Row({
@@ -105,7 +105,7 @@ export function Receipt({
       onClick={onClose}
     >
       <div
-        className="bg-white text-gray-900 rounded-xl w-full max-w-[320px] max-h-[92vh] overflow-auto shadow-2xl print:shadow-none print:rounded-none print:max-h-none print:overflow-visible print:w-[80mm]"
+        className="theme-light bg-white text-foreground rounded-xl w-full max-w-[320px] max-h-[92vh] overflow-auto shadow-2xl print:shadow-none print:rounded-none print:max-h-none print:overflow-visible print:w-[80mm]"
         style={{ colorScheme: "light" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -153,9 +153,9 @@ export function Receipt({
               {R_NAME}
             </p>
             {R_ADDRESS && (
-              <p className="text-[11px] text-gray-600 leading-tight">{R_ADDRESS}</p>
+              <p className="text-[11px] text-muted-foreground leading-tight">{R_ADDRESS}</p>
             )}
-            <div className="text-[11px] text-gray-600 space-y-0.5">
+            <div className="text-[11px] text-muted-foreground space-y-0.5">
               {R_PHONE && <p>Tel: {R_PHONE}</p>}
               {R_RNC && <p>RNC: {R_RNC}</p>}
               {!R_RNC && R_RFC && <p>RFC: {R_RFC}</p>}
@@ -166,7 +166,7 @@ export function Receipt({
 
           {/* Folio + fecha */}
           <div className="text-center mb-1">
-            <p className="text-[11px] font-bold tracking-widest uppercase text-gray-500">
+            <p className="text-[11px] font-bold tracking-widest uppercase text-muted-foreground">
               COMPROBANTE DE VENTA
             </p>
           </div>
@@ -188,7 +188,7 @@ export function Receipt({
             <>
               <Line />
               <div className="text-center">
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider">NCF</p>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider">NCF</p>
                 <p className="font-bold text-[13px] tracking-wide">{order.ncf}</p>
               </div>
               {order.customer_rnc && (
@@ -221,7 +221,7 @@ export function Receipt({
           <Line />
 
           {/* Column headers */}
-          <div className="flex justify-between text-[10px] text-gray-400 uppercase tracking-wider mb-1">
+          <div className="flex justify-between text-[11px] text-muted-foreground uppercase tracking-wider mb-1">
             <span>Cant. Descripción</span>
             <span>Precio</span>
           </div>
@@ -241,12 +241,12 @@ export function Receipt({
                 </div>
                 {item.unit_price !== Number(item.subtotal) / item.quantity && null}
                 {item.quantity > 1 && (
-                  <p className="text-[10px] text-gray-400 pl-5">
+                  <p className="text-[11px] text-muted-foreground pl-5">
                     ${item.unit_price.toFixed(2)} c/u
                   </p>
                 )}
                 {item.notes && (
-                  <p className="text-[10px] text-gray-500 pl-5 italic">
+                  <p className="text-[11px] text-muted-foreground pl-5 italic">
                     ↳ {item.notes}
                   </p>
                 )}
@@ -306,7 +306,7 @@ export function Receipt({
           {order.notes && (
             <>
               <Line />
-              <p className="text-[11px] text-gray-600 italic">
+              <p className="text-[11px] text-muted-foreground italic">
                 Nota: {order.notes}
               </p>
             </>
@@ -321,7 +321,7 @@ export function Receipt({
               size={80}
               level="M"
             />
-            <p className="text-[9px] text-gray-400">Escanea para más info</p>
+            <p className="text-[11px] text-muted-foreground">Escanea para más info</p>
           </div>
 
           <Line />
@@ -329,9 +329,9 @@ export function Receipt({
           {/* Footer */}
           <div className="text-center space-y-0.5">
             <p className="font-bold text-[12px]">¡Gracias por su preferencia!</p>
-            <p className="text-[10px] text-gray-500">Conserve este comprobante</p>
+            <p className="text-[11px] text-muted-foreground">Conserve este comprobante</p>
             {R_WEBSITE && (
-              <p className="text-[10px] text-gray-500">{R_WEBSITE}</p>
+              <p className="text-[11px] text-muted-foreground">{R_WEBSITE}</p>
             )}
           </div>
         </div>

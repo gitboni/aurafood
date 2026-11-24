@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Fraunces } from "next/font/google";
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -22,10 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   let favicon: string | null = null;
 
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = createAdminClient();
     const { data } = await supabase
       .from("settings")
       .select("restaurant_name, favicon_url")
@@ -57,7 +54,19 @@ function RegisterSW() {
   return (
     <script
       dangerouslySetInnerHTML={{
-        __html: `if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}`,
+        __html: `if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}`,
+      }}
+    />
+  );
+}
+
+// Aplica el tema guardado antes de pintar (evita el destello claro→oscuro
+// y que unas páginas salgan oscuras y otras no).
+function ThemeScript() {
+  return (
+    <script
+      dangerouslySetInnerHTML={{
+        __html: `try{if(localStorage.getItem('aurafood-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`,
       }}
     />
   );
@@ -69,7 +78,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${geist.variable} ${fraunces.variable} h-full antialiased`}>
+    <html lang="es" suppressHydrationWarning className={`${geist.variable} ${fraunces.variable} h-full antialiased`}>
+      <head>
+        <ThemeScript />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
         <Toaster position="top-right" richColors />

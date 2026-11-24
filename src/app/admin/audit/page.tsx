@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { AuditEntry } from "@/lib/types";
-import { Home, LogOut, Loader2, History, Search, Filter } from "lucide-react";
-import Link from "next/link";
+import { Loader2, History, Search, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,11 +11,11 @@ import { Badge } from "@/components/ui/badge";
 import { useTenantId } from "@/lib/tenant-client";
 
 const ACTION_COLORS: Record<string, string> = {
-  create: "bg-green-100 text-green-800 border-green-200",
-  update: "bg-blue-100 text-blue-800 border-blue-200",
-  delete: "bg-red-100 text-red-800 border-red-200",
-  refund: "bg-rose-100 text-rose-800 border-rose-200",
-  cancel: "bg-orange-100 text-orange-800 border-orange-200",
+  create: "bg-success/10 text-success border-success/30",
+  update: "bg-info/10 text-info border-info/30",
+  delete: "bg-destructive/10 text-destructive border-destructive/30",
+  refund: "bg-destructive/10 text-destructive border-destructive/30",
+  cancel: "bg-warning/10 text-warning border-warning/30",
 };
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -116,14 +115,10 @@ export default function AuditPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <History className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Auditoría</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><History className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Auditoría</h1>
         <div className="flex-1" />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-5xl mx-auto p-6 space-y-4">
@@ -164,7 +159,7 @@ export default function AuditPage() {
                   <div key={e.id} className="p-3 hover:bg-muted/30 flex items-start gap-3">
                     <div className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5 tabular-nums">
                       {new Date(e.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
-                      <div className="text-[10px]">
+                      <div className="text-[11px]">
                         {new Date(e.created_at).toLocaleDateString("es-MX")}
                       </div>
                     </div>

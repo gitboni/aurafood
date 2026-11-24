@@ -136,13 +136,13 @@ export default async function RestaurantDetail({
               <PlanBadge plan={r.plan} />
               <StatusBadge status={r.status} />
               <span
-                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${HEALTH_STYLES[health.level].color}`}
+                className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${HEALTH_STYLES[health.level].color}`}
                 title={health.reasons.join(" · ")}
               >
                 {HEALTH_STYLES[health.level].label} · {health.score}
               </span>
               {trialDaysLeft !== null && (
-                <span className="text-xs text-amber-600 dark:text-amber-400 tabular-nums">
+                <span className="text-xs text-warning dark:text-warning tabular-nums">
                   Trial: {trialDaysLeft}d
                 </span>
               )}
@@ -234,7 +234,7 @@ export default async function RestaurantDetail({
               <p className="text-muted-foreground text-xs uppercase tracking-wide">Última orden</p>
               <p className="font-medium mt-0.5">
                 {lastOrderAt ? (
-                  <span className={daysSinceLastOrder !== null && daysSinceLastOrder > 7 ? "text-amber-600 dark:text-amber-400" : ""}>
+                  <span className={daysSinceLastOrder !== null && daysSinceLastOrder > 7 ? "text-warning dark:text-warning" : ""}>
                     {daysSinceLastOrder === 0
                       ? "Hoy"
                       : daysSinceLastOrder === 1
@@ -252,7 +252,7 @@ export default async function RestaurantDetail({
             </div>
           </div>
           {(!lastOrderAt || (daysSinceLastOrder !== null && daysSinceLastOrder > 14)) && (
-            <div className="text-xs p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300">
+            <div className="text-xs p-2.5 rounded-lg bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning/30 text-warning dark:text-warning">
               ⚠️ Sin actividad reciente — buen candidato para seguimiento comercial.
             </div>
           )}

@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Order } from "@/lib/types";
 import {
-  BarChart3, Home, DollarSign, ShoppingBag, TrendingUp, Clock,
-  LogOut, Loader2, AlertCircle, ChevronDown, Package, Search, Printer, Percent, Undo2,
+  BarChart3, DollarSign, ShoppingBag, TrendingUp, Clock,
+  Loader2, AlertCircle, ChevronDown, Package, Search, Printer, Percent, Undo2,
 } from "lucide-react";
 import { Receipt } from "@/components/receipt";
 import { RefundDialog } from "@/components/refund-dialog";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -208,9 +207,9 @@ export default function ReportsPage() {
   };
 
   const STATUS_COLORS: Record<string, string> = {
-    pending: "bg-yellow-100 text-yellow-800", preparing: "bg-blue-100 text-blue-800",
-    ready: "bg-green-100 text-green-800", delivered: "bg-gray-100 text-gray-800",
-    cancelled: "bg-red-100 text-red-800",
+    pending: "bg-warning/10 text-warning", preparing: "bg-info/10 text-info",
+    ready: "bg-success/10 text-success", delivered: "bg-muted text-foreground",
+    cancelled: "bg-destructive/10 text-destructive",
   };
   const STATUS_LABELS: Record<string, string> = {
     pending: "Pendiente", preparing: "Preparando", ready: "Listo",
@@ -221,12 +220,10 @@ export default function ReportsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <BarChart3 className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Reportes</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><BarChart3 className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Reportes</h1>
         <div className="flex-1" />
-        <ThemeToggle />
         <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
           {(["day", "week", "month"] as const).map((r) => (
             <button
@@ -248,9 +245,6 @@ export default function ReportsPage() {
         }}>
           📥 Exportar CSV
         </Button>
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       {loading ? (
@@ -278,10 +272,10 @@ export default function ReportsPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Ganancia</CardTitle>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><Percent className="h-4 w-4" /></span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/10 text-success dark:text-success"><Percent className="h-4 w-4" /></span>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${grossProfit.toFixed(2)}</div>
+                <div className="text-2xl font-bold tabular-nums text-success dark:text-success">${grossProfit.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">{marginPct.toFixed(0)}% margen · costo ${totalCost.toFixed(2)}</p>
               </CardContent>
             </Card>
@@ -419,7 +413,7 @@ export default function ReportsPage() {
                             {(() => {
                               const r = Number((o as { refunded_amount?: number }).refunded_amount) || 0;
                               return r > 0 ? (
-                                <div className="text-[10px] text-rose-600">-${r.toFixed(2)} reembolso</div>
+                                <div className="text-[11px] text-destructive">-${r.toFixed(2)} reembolso</div>
                               ) : null;
                             })()}
                           </TableCell>
@@ -441,7 +435,7 @@ export default function ReportsPage() {
                                   <Button
                                     size="icon"
                                     variant="ghost"
-                                    className="h-7 w-7 text-rose-600"
+                                    className="h-7 w-7 text-destructive"
                                     title="Devolución"
                                     onClick={() => setRefundOrder(o)}
                                   >
@@ -520,7 +514,7 @@ export default function ReportsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <Package className="h-4 w-4 text-emerald-600" />
+                    <Package className="h-4 w-4 text-success" />
                     Consumo de Ingredientes
                   </CardTitle>
                 </CardHeader>

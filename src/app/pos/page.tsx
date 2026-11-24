@@ -1,5 +1,7 @@
 "use client";
 
+import { OpsNav } from "@/components/ops-nav";
+
 import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
@@ -9,9 +11,7 @@ import {
   Plus,
   Minus,
   Trash2,
-  Home,
   Search,
-  LogOut,
   Loader2,
   AlertCircle,
   QrCode,
@@ -20,8 +20,8 @@ import {
   CheckCircle2,
   XCircle,
   ReceiptText,
+  ChevronDown,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -39,17 +39,16 @@ import { useCartStore, lineKeyOf, lineUnitPrice } from "@/lib/store";
 import { queueOrder, flushQueue, queuedCount, onQueueChange } from "@/lib/offline-queue";
 import { WifiOff, CloudUpload } from "lucide-react";
 import { toast } from "sonner";
-import { ThemeToggle } from '@/components/theme-toggle';
 import { useTenantId } from "@/lib/tenant-client";
 
 type Tab = "sell" | "orders";
 
 const QR_STATUS: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  pending: { label: "Pendiente", color: "bg-yellow-100 text-yellow-800", icon: Clock },
-  preparing: { label: "Preparando", color: "bg-blue-100 text-blue-800", icon: ChefHat },
-  ready: { label: "Listo", color: "bg-green-100 text-green-800", icon: CheckCircle2 },
+  pending: { label: "Pendiente", color: "bg-warning/10 text-warning", icon: Clock },
+  preparing: { label: "Preparando", color: "bg-info/10 text-info", icon: ChefHat },
+  ready: { label: "Listo", color: "bg-success/10 text-success", icon: CheckCircle2 },
   delivered: { label: "Entregado", color: "bg-muted text-foreground", icon: CheckCircle2 },
-  cancelled: { label: "Cancelado", color: "bg-red-100 text-red-800", icon: XCircle },
+  cancelled: { label: "Cancelado", color: "bg-destructive/10 text-destructive", icon: XCircle },
 };
 
 const QR_FILTER_OPTS = [
@@ -737,23 +736,7 @@ export default function POSPage() {
       )}
 
       {/* ── Header ── */}
-      <header className="bg-card border-b px-4 py-3 flex items-center gap-3 shrink-0">
-        <Link href="/">
-          <Button variant="ghost" size="icon">
-            <Home className="h-5 w-5" />
-          </Button>
-        </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={async () => {
-            await supabase.auth.signOut();
-            window.location.href = "/login";
-          }}
-        >
-          <LogOut className="h-5 w-5" />
-        </Button>
-        <ThemeToggle />
+      <header className="bg-card/95 backdrop-blur border-b px-4 py-2.5 flex items-center gap-3 shrink-0">
 
         {/* Tab switcher */}
         <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
@@ -777,7 +760,7 @@ export default function POSPage() {
           >
             <QrCode className="h-4 w-4" /> Órdenes QR
             {pendingCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 h-4 w-4 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute -top-1.5 -right-1.5 h-4 w-4 bg-primary text-primary-foreground text-[11px] font-bold rounded-full flex items-center justify-center">
                 {pendingCount}
               </span>
             )}
@@ -790,12 +773,12 @@ export default function POSPage() {
               <ShoppingBag className="h-5 w-5 text-primary" /> POS — El Buen Comer
             </h1>
             {!isOnline && (
-              <span className="flex items-center gap-1.5 bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-lg text-xs font-medium">
+              <span className="flex items-center gap-1.5 bg-warning/10 text-warning border border-warning/30 px-2.5 py-1 rounded-lg text-xs font-medium">
                 <WifiOff className="h-3.5 w-3.5" /> Sin conexión
               </span>
             )}
             {pendingSync > 0 && (
-              <span className="flex items-center gap-1.5 bg-blue-100 text-blue-800 border border-blue-300 px-2.5 py-1 rounded-lg text-xs font-medium">
+              <span className="flex items-center gap-1.5 bg-info/10 text-info border border-info/30 px-2.5 py-1 rounded-lg text-xs font-medium">
                 <CloudUpload className="h-3.5 w-3.5" /> {pendingSync} por enviar
               </span>
             )}
@@ -822,6 +805,7 @@ export default function POSPage() {
             </Button>
           </>
         )}
+        <OpsNav className="ml-1 border-l pl-2" />
       </header>
 
       {/* ══════════════════════════════════════
@@ -882,7 +866,7 @@ export default function POSPage() {
                         <button
                           type="button"
                           title="Marcar agotado (86)"
-                          className="absolute top-1.5 left-1.5 z-10 h-6 w-6 rounded-full bg-card/80 hover:bg-destructive hover:text-white text-muted-foreground text-[10px] font-bold flex items-center justify-center backdrop-blur-sm transition-colors shadow-sm"
+                          className="absolute top-1.5 left-1.5 z-10 h-6 w-6 rounded-full bg-card/80 hover:bg-destructive hover:text-white text-muted-foreground text-[11px] font-bold flex items-center justify-center backdrop-blur-sm transition-colors shadow-sm"
                           onClick={(e) => { e.stopPropagation(); setPinTarget86(p); }}
                         >
                           86
@@ -890,7 +874,7 @@ export default function POSPage() {
 
                         {/* Top-right: modifier indicator */}
                         {hasMods && (
-                          <span className="absolute top-1.5 right-1.5 z-10 text-[9px] bg-blue-500/90 text-white px-1.5 py-0.5 rounded-full font-medium backdrop-blur-sm shadow-sm">
+                          <span className="absolute top-1.5 right-1.5 z-10 text-[11px] bg-info/90 text-white px-1.5 py-0.5 rounded-full font-medium backdrop-blur-sm shadow-sm">
                             opciones
                           </span>
                         )}
@@ -923,274 +907,279 @@ export default function POSPage() {
           </div>
 
           {/* Right: cart */}
-          <div className="w-96 bg-card border-l flex flex-col overflow-hidden">
-            <div className="p-4 border-b shrink-0">
-              <h2 className="font-bold text-lg">Orden Actual</h2>
-              <p className="text-sm text-muted-foreground">{orderCount} items</p>
+          <div className="w-[380px] xl:w-[420px] bg-card border-l flex flex-col overflow-hidden">
+            {/* ── Encabezado de la orden ── */}
+            <div className="px-4 py-3 border-b shrink-0 flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <ReceiptText className="h-[18px] w-[18px]" />
+              </span>
+              <div className="flex-1 leading-tight">
+                <h2 className="font-display text-xl font-medium tracking-tight">Orden</h2>
+                <p className="text-xs text-muted-foreground">
+                  {orderCount === 0 ? "Vacía" : `${orderCount} ${orderCount === 1 ? "producto" : "productos"}`}
+                </p>
+              </div>
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { if (confirm("¿Vaciar la orden?")) clearCart(); }}
+                  className="text-xs text-muted-foreground hover:text-destructive transition-colors px-2 py-1 rounded-md hover:bg-destructive/10"
+                >
+                  Vaciar
+                </button>
+              )}
             </div>
 
-            <ScrollArea className="flex-1 min-h-0 p-4">
+            {/* ── Productos ── */}
+            <ScrollArea className="flex-1 min-h-0">
               {items.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
-                  Agrega productos a la orden
-                </p>
+                <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                  <p className="text-sm font-medium">Toca un producto para agregarlo</p>
+                  <p className="text-xs text-muted-foreground">Aparecerá aquí con su cantidad y precio.</p>
+                </div>
               ) : (
-                <div className="space-y-3">
+                <ul className="divide-y">
                   {items.map((item) => {
                     const key = lineKeyOf(item.product.id, item.modifiers);
                     return (
-                    <div
-                      key={key}
-                      className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm truncate">{item.product.name}</p>
-                        {(item.modifiers ?? []).length > 0 && (
-                          <p className="text-[11px] text-muted-foreground truncate">
-                            {item.modifiers!.map((m) => m.modifier_name).join(", ")}
+                      <li key={key} className="flex items-center gap-3 px-4 py-2.5">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm truncate">{item.product.name}</p>
+                          {(item.modifiers ?? []).length > 0 && (
+                            <p className="text-[11px] text-muted-foreground truncate">
+                              {item.modifiers!.map((m) => m.modifier_name).join(", ")}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            ${lineUnitPrice(item).toFixed(2)} c/u
                           </p>
-                        )}
-                        <p className="text-sm text-primary font-semibold">
+                        </div>
+                        <div className="flex items-center rounded-lg border bg-background">
+                          <button
+                            type="button"
+                            aria-label="Quitar uno"
+                            className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground"
+                            onClick={() => updateQuantity(key, item.quantity - 1)}
+                          >
+                            {item.quantity === 1 ? <Trash2 className="h-3.5 w-3.5 text-destructive" /> : <Minus className="h-3.5 w-3.5" />}
+                          </button>
+                          <span className="w-7 text-center text-sm font-semibold tabular-nums">{item.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label="Agregar uno"
+                            className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground"
+                            onClick={() => addItem(item.product, item.modifiers)}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <span className="w-16 text-right text-sm font-semibold tabular-nums">
                           ${(lineUnitPrice(item) * item.quantity).toFixed(2)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-7 w-7 shrink-0"
-                          onClick={() => updateQuantity(key, item.quantity - 1)}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                        <span className="w-6 text-center text-sm font-bold shrink-0">
-                          {item.quantity}
                         </span>
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-7 w-7 shrink-0"
-                          onClick={() => addItem(item.product, item.modifiers)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-destructive shrink-0"
-                          onClick={() => updateQuantity(key, 0)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
             </ScrollArea>
 
-            {/* Footer: form scrolls, total + button always pinned */}
-            <div className="border-t shrink-0 flex flex-col min-h-0 max-h-[62%] bg-card">
-            <div className="overflow-y-auto p-4 space-y-3">
-              {/* Order type selector */}
-              <div className="grid grid-cols-3 gap-1.5">
-                {([
-                  { v: "dine_in", label: "🍽️ Aquí" },
-                  { v: "takeout", label: "🥡 Llevar" },
-                  { v: "delivery", label: "🛵 Delivery" },
-                ] as const).map((opt) => (
-                  <Button
-                    key={opt.v}
-                    type="button"
-                    variant={orderType === opt.v ? "default" : "outline"}
-                    size="sm"
-                    className={orderType === opt.v ? "bg-primary hover:bg-primary/90" : ""}
-                    onClick={() => setOrderType(opt.v)}
-                  >
-                    {opt.label}
-                  </Button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  placeholder="Cliente"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                />
-                <Input
-                  placeholder="Mesa"
-                  value={customerTable}
-                  onChange={(e) => setCustomerTable(e.target.value)}
-                />
-              </div>
-              <Input
-                placeholder="Teléfono (opcional)"
-                value={customerPhone}
-                onChange={(e) => {
-                  setCustomerPhone(e.target.value);
-                  lookupCustomer(e.target.value);
-                }}
-              />
-              {customerLookup && (
-                <div className="flex items-center justify-between text-xs bg-primary/10 border border-primary/20 rounded-lg px-2.5 py-1.5">
-                  <span className="text-primary font-medium">
-                    🌟 {customerLookup.name || "Cliente frecuente"}
-                  </span>
-                  <span className="text-primary/80 tabular-nums">
-                    {customerLookup.total_orders} órdenes
-                    {loyaltyCfg.enabled && ` · ${customerLookup.loyalty_points} pts`}
-                  </span>
-                </div>
-              )}
-              <Textarea
-                placeholder="Notas..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={2}
-              />
-
-              {/* Payment method */}
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  Forma de Pago
-                </p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { value: "cash", label: "Efectivo", emoji: "💵" },
-                      { value: "card", label: "Tarjeta", emoji: "💳" },
-                      { value: "transfer", label: "Transfer.", emoji: "📱" },
-                    ] as { value: PaymentMethod; label: string; emoji: string }[]
-                  ).map((pm) => (
+            {/* ── Detalles del cobro ── */}
+            <div className="border-t shrink-0 flex flex-col min-h-0 max-h-[58%] bg-muted/30">
+              <div className="overflow-y-auto px-4 py-3 space-y-3">
+                {/* Tipo de pedido */}
+                <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                  {([
+                    { v: "dine_in", label: "Aquí", emoji: "🍽️" },
+                    { v: "takeout", label: "Para llevar", emoji: "🥡" },
+                    { v: "delivery", label: "Delivery", emoji: "🛵" },
+                  ] as const).map((opt) => (
                     <button
-                      key={pm.value}
+                      key={opt.v}
                       type="button"
-                      onClick={() => setPaymentMethod(pm.value)}
-                      className={`flex flex-col items-center gap-1 py-2 px-1 rounded-lg border text-xs font-medium transition-all ${
-                        paymentMethod === pm.value
-                          ? "bg-primary/10 border-primary text-primary"
-                          : "border-border text-muted-foreground hover:border-foreground/30"
+                      onClick={() => setOrderType(opt.v)}
+                      className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all ${
+                        orderType === opt.v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <span className="text-base">{pm.emoji}</span>
-                      {pm.label}
+                      <span>{opt.emoji}</span> {opt.label}
                     </button>
                   ))}
                 </div>
-                {paymentMethod === "cash" && (
-                  <div className="space-y-1">
-                    <Input
-                      type="number"
-                      placeholder="Monto recibido"
-                      value={amountPaid}
-                      onChange={(e) => setAmountPaid(e.target.value)}
-                      step="0.01"
-                      min={0}
-                    />
-                    {paid > 0 && paid >= orderTotal && (
-                      <div className="flex justify-between text-sm font-semibold text-green-700 bg-green-50 px-2 py-1 rounded">
-                        <span>Cambio:</span>
-                        <span>${(paid - orderTotal).toFixed(2)}</span>
-                      </div>
-                    )}
-                    {paid > 0 && paid < orderTotal && (
-                      <p className="text-xs text-destructive">
-                        Falta: ${(orderTotal - paid).toFixed(2)}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
 
-              {/* NCF */}
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  NCF
-                </p>
-                <select
-                  value={ncfType}
-                  onChange={(e) => setNcfType(e.target.value as NCFType)}
-                  className="w-full h-9 rounded-lg border border-input bg-transparent px-3 text-sm"
+                {/* Cliente */}
+                <PosSection
+                  title="Cliente y mesa"
+                  summary={[customerName, customerTable && `Mesa ${customerTable}`, customerPhone].filter(Boolean).join(" · ") || "Opcional"}
                 >
-                  <option value="B02">B02 — Consumidor Final</option>
-                  <option value="B01">B01 — Crédito Fiscal</option>
-                  <option value="B14">B14 — Régimen Especial</option>
-                  <option value="B15">B15 — Gubernamental</option>
-                </select>
-                {(ncfType === "B01" || ncfType === "B14" || ncfType === "B15") && (
-                  <div className="space-y-1.5 p-2.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg">
-                    <div className="flex gap-1.5">
-                      <select
-                        value={ncfCustomerDocType}
-                        onChange={(e) => setNcfCustomerDocType(e.target.value as DocType)}
-                        className="h-8 rounded border border-input bg-transparent px-1.5 text-xs w-24 shrink-0"
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input placeholder="Nombre" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+                    <Input placeholder="Mesa" value={customerTable} onChange={(e) => setCustomerTable(e.target.value)} />
+                  </div>
+                  <Input
+                    placeholder="Teléfono (para puntos y clientes frecuentes)"
+                    inputMode="tel"
+                    value={customerPhone}
+                    onChange={(e) => {
+                      setCustomerPhone(e.target.value);
+                      lookupCustomer(e.target.value);
+                    }}
+                  />
+                  {customerLookup && (
+                    <div className="flex items-center justify-between text-xs bg-primary/10 border border-primary/20 rounded-lg px-2.5 py-1.5">
+                      <span className="text-primary font-medium">🌟 {customerLookup.name || "Cliente frecuente"}</span>
+                      <span className="text-primary/80 tabular-nums">
+                        {customerLookup.total_orders} órdenes
+                        {loyaltyCfg.enabled && ` · ${customerLookup.loyalty_points} pts`}
+                      </span>
+                    </div>
+                  )}
+                  <Textarea placeholder="Notas para cocina…" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+                </PosSection>
+
+                {/* Pago */}
+                <div className="rounded-xl border bg-card p-3 space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pago</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { value: "cash", label: "Efectivo", emoji: "💵" },
+                        { value: "card", label: "Tarjeta", emoji: "💳" },
+                        { value: "transfer", label: "Transferencia", emoji: "📱" },
+                      ] as { value: PaymentMethod; label: string; emoji: string }[]
+                    ).map((pm) => (
+                      <button
+                        key={pm.value}
+                        type="button"
+                        onClick={() => setPaymentMethod(pm.value)}
+                        className={`flex flex-col items-center gap-0.5 rounded-lg border py-2 text-xs font-medium transition-all ${
+                          paymentMethod === pm.value
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                        }`}
                       >
-                        <option value="rnc">RNC</option>
-                        <option value="cedula">Cédula</option>
-                        <option value="passport">Pasaporte</option>
-                      </select>
+                        <span className="text-base leading-none">{pm.emoji}</span>
+                        {pm.label}
+                      </button>
+                    ))}
+                  </div>
+                  {paymentMethod === "cash" && (
+                    <div className="space-y-2">
                       <Input
-                        placeholder={ncfCustomerDocType === "rnc" ? "RNC" : ncfCustomerDocType === "cedula" ? "Cédula" : "Pasaporte"}
-                        value={ncfCustomerRnc}
-                        onChange={(e) => setNcfCustomerRnc(e.target.value.replace(/[^0-9A-Za-z-]/g, ""))}
+                        type="number"
+                        inputMode="decimal"
+                        placeholder="¿Con cuánto paga?"
+                        value={amountPaid}
+                        onChange={(e) => setAmountPaid(e.target.value)}
+                        step="0.01"
+                        min={0}
+                      />
+                      {orderTotal > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            { label: "Exacto", value: orderTotal },
+                            ...[100, 200, 500, 1000, 2000]
+                              .map((step) => Math.ceil(orderTotal / step) * step)
+                              .filter((v, i, arr) => v > orderTotal && arr.indexOf(v) === i)
+                              .slice(0, 3)
+                              .map((v) => ({ label: `$${v}`, value: v })),
+                          ].map((q) => (
+                            <button
+                              key={q.label}
+                              type="button"
+                              onClick={() => setAmountPaid(q.value.toFixed(2))}
+                              className="rounded-md border bg-background px-2.5 py-1 text-xs font-medium tabular-nums hover:border-primary hover:text-primary transition-colors"
+                            >
+                              {q.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {paid > 0 && paid >= orderTotal && (
+                        <div className="flex items-center justify-between rounded-lg bg-success/10 px-3 py-2 text-success">
+                          <span className="text-sm font-medium">Cambio</span>
+                          <span className="text-lg font-bold tabular-nums">${(paid - orderTotal).toFixed(2)}</span>
+                        </div>
+                      )}
+                      {paid > 0 && paid < orderTotal && (
+                        <p className="text-xs font-medium text-destructive">Faltan ${(orderTotal - paid).toFixed(2)}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Comprobante fiscal */}
+                <PosSection title="Comprobante NCF" summary={ncfType === "B02" ? "B02 · Consumidor final" : ncfType}>
+                  <select
+                    value={ncfType}
+                    onChange={(e) => setNcfType(e.target.value as NCFType)}
+                    className="w-full h-9 rounded-lg border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="B02">B02 — Consumidor Final</option>
+                    <option value="B01">B01 — Crédito Fiscal</option>
+                    <option value="B14">B14 — Régimen Especial</option>
+                    <option value="B15">B15 — Gubernamental</option>
+                  </select>
+                  {(ncfType === "B01" || ncfType === "B14" || ncfType === "B15") && (
+                    <div className="space-y-1.5 rounded-lg border border-info/30 bg-info/10 p-2.5">
+                      <div className="flex gap-1.5">
+                        <select
+                          value={ncfCustomerDocType}
+                          onChange={(e) => setNcfCustomerDocType(e.target.value as DocType)}
+                          className="h-8 w-24 shrink-0 rounded border border-input bg-background px-1.5 text-xs"
+                        >
+                          <option value="rnc">RNC</option>
+                          <option value="cedula">Cédula</option>
+                          <option value="passport">Pasaporte</option>
+                        </select>
+                        <Input
+                          placeholder={ncfCustomerDocType === "rnc" ? "RNC" : ncfCustomerDocType === "cedula" ? "Cédula" : "Pasaporte"}
+                          value={ncfCustomerRnc}
+                          onChange={(e) => setNcfCustomerRnc(e.target.value.replace(/[^0-9A-Za-z-]/g, ""))}
+                          className="h-8 text-xs"
+                          maxLength={ncfCustomerDocType === "passport" ? 20 : 11}
+                        />
+                      </div>
+                      <Input
+                        placeholder="Razón social"
+                        value={ncfCustomerRazonSocial}
+                        onChange={(e) => setNcfCustomerRazonSocial(e.target.value)}
                         className="h-8 text-xs"
-                        maxLength={ncfCustomerDocType === "passport" ? 20 : 11}
                       />
                     </div>
-                    <Input
-                      placeholder="Razón Social"
-                      value={ncfCustomerRazonSocial}
-                      onChange={(e) => setNcfCustomerRazonSocial(e.target.value)}
-                      className="h-8 text-xs"
-                    />
+                  )}
+                </PosSection>
+
+                {/* Descuento y propina */}
+                <PosSection
+                  title="Descuento y propina"
+                  summary={[discPct > 0 && `−${discPct}%`, tip > 0 && `+$${tip.toFixed(2)} propina`].filter(Boolean).join(" · ") || "Ninguno"}
+                >
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-xs text-muted-foreground">Descuento %</span>
+                      <Input type="number" inputMode="decimal" placeholder="0" min={0} max={100} value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-muted-foreground">Propina $</span>
+                      <Input type="number" inputMode="decimal" placeholder="0.00" min={0} step="0.01" value={tipAmount} onChange={(e) => setTipAmount(e.target.value)} />
+                    </label>
                   </div>
-                )}
+                </PosSection>
               </div>
-
-              {/* Discount + tip */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Descuento %
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder="0"
-                    min={0}
-                    max={100}
-                    value={discountPercent}
-                    onChange={(e) => setDiscountPercent(e.target.value)}
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Propina $
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder="0.00"
-                    min={0}
-                    step="0.01"
-                    value={tipAmount}
-                    onChange={(e) => setTipAmount(e.target.value)}
-                    className="mt-1"
-                  />
-                </div>
-              </div>
-
             </div>
 
-            {/* Pinned: breakdown + action button (always visible) */}
-            <div className="p-4 pt-3 border-t shrink-0 space-y-2 bg-card">
-              <div className="space-y-1 text-sm">
+            {/* ── Total y cobro (siempre visible) ── */}
+            <div className="shrink-0 border-t bg-card px-4 pb-4 pt-3 space-y-2.5">
+              <div className="space-y-1 text-sm tabular-nums">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal</span>
                   <span>${subtotal.toFixed(2)}</span>
                 </div>
                 {discountAmount > 0 && (
-                  <div className="flex justify-between text-green-600">
+                  <div className="flex justify-between text-success">
                     <span>Descuento ({discPct}%)</span>
                     <span>−${discountAmount.toFixed(2)}</span>
                   </div>
@@ -1207,22 +1196,20 @@ export default function POSPage() {
                     <span>+${tip.toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between items-center text-lg font-bold">
-                  <span>Total</span>
-                  <span className="text-primary">${orderTotal.toFixed(2)}</span>
+                <div className="flex items-baseline justify-between pt-1">
+                  <span className="font-medium">Total</span>
+                  <span className="font-display text-3xl font-semibold text-foreground">${orderTotal.toFixed(2)}</span>
                 </div>
               </div>
 
               <Button
-                className="w-full bg-primary hover:bg-primary/90 text-white"
-                size="lg"
+                className="h-12 w-full text-base font-semibold"
                 disabled={items.length === 0 || sending}
                 onClick={submitOrder}
               >
                 {sending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {sending ? "Creando..." : `Crear Orden — $${orderTotal.toFixed(2)}`}
+                {sending ? "Creando orden…" : items.length === 0 ? "Agrega productos" : `Cobrar $${orderTotal.toFixed(2)}`}
               </Button>
-            </div>
             </div>
           </div>
         </div>
@@ -1357,7 +1344,7 @@ export default function POSPage() {
                                     </div>
                                   ))}
                                   {order.notes && (
-                                    <p className="text-xs text-yellow-700 bg-yellow-50 p-1.5 rounded mt-1 italic">
+                                    <p className="text-xs text-warning bg-warning/10 p-1.5 rounded mt-1 italic">
                                       📝 {order.notes}
                                     </p>
                                   )}
@@ -1393,5 +1380,20 @@ export default function POSPage() {
         </div>
       )}
     </div>
+  );
+}
+
+
+/** Sección plegable del panel de cobro: muestra un resumen cuando está cerrada. */
+function PosSection({ title, summary, children }: { title: string; summary: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 select-none [&::-webkit-details-marker]:hidden">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
+        <span className="ml-auto max-w-[55%] truncate text-xs text-foreground/80">{summary}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-2 border-t px-3 pb-3 pt-2.5">{children}</div>
+    </details>
   );
 }

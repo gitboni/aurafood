@@ -105,8 +105,8 @@ export function InviteAdmin({
       </Button>
 
       {result && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4 space-y-2">
-          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+        <div className="rounded-lg border border-success/60 bg-success/5 p-4 space-y-2">
+          <p className="text-sm font-medium text-success dark:text-success">
             ✓ Admin creado — comparte estas credenciales con el dueño
           </p>
           <div className="font-mono text-sm bg-card rounded-md border p-3 space-y-1">

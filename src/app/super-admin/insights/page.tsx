@@ -99,18 +99,18 @@ export default async function InsightsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">GMV 6m</CardTitle>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><DollarSign className="h-3.5 w-3.5" /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success/10 text-success dark:text-success"><DollarSign className="h-3.5 w-3.5" /></span>
           </CardHeader>
-          <CardContent><div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <CardContent><div className="text-2xl font-bold tabular-nums text-success dark:text-success">
             ${totalGmv6m.toLocaleString("es-MX", { maximumFractionDigits: 0 })}
           </div></CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Bajas 6m</CardTitle>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/10 text-red-600 dark:text-red-400"><AlertOctagon className="h-3.5 w-3.5" /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-destructive/10 text-destructive dark:text-destructive"><AlertOctagon className="h-3.5 w-3.5" /></span>
           </CardHeader>
-          <CardContent><div className="text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">
+          <CardContent><div className="text-2xl font-bold tabular-nums text-destructive dark:text-destructive">
             {cancelledByMonth.reduce((s, n) => s + n, 0)}
           </div></CardContent>
         </Card>
@@ -171,7 +171,7 @@ export default async function InsightsPage() {
                   <p className="font-medium truncate">{r.name}</p>
                   <p className="text-xs text-muted-foreground truncate">/r/{r.slug}</p>
                 </div>
-                <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="tabular-nums font-semibold text-success dark:text-success">
                   ${r.gmv.toLocaleString("es-MX", { maximumFractionDigits: 0 })}
                 </span>
               </Link>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { FloorTable } from "@/lib/types";
 import {
-  Home, LogOut, Plus, Pencil, Trash2, MapPin, Eye, EyeOff, X, Users,
+  Plus, Pencil, Trash2, MapPin, Eye, EyeOff, X, Users,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 import { useTenantId } from "@/lib/tenant-client";
 
@@ -27,9 +26,9 @@ const MARGIN = 16; // band around table surface where chairs sit
 // Zone color coding — makes the floor plan readable at a glance
 const ZONES: Record<string, { label: string; surface: string; dot: string }> = {
   main: { label: "Salón", surface: "bg-primary text-primary-foreground", dot: "bg-primary" },
-  terrace: { label: "Terraza", surface: "bg-emerald-500 text-white", dot: "bg-emerald-500" },
-  bar: { label: "Barra", surface: "bg-amber-500 text-white", dot: "bg-amber-500" },
-  vip: { label: "VIP", surface: "bg-violet-500 text-white", dot: "bg-violet-500" },
+  terrace: { label: "Terraza", surface: "bg-success text-success-foreground", dot: "bg-success" },
+  bar: { label: "Barra", surface: "bg-warning text-warning-foreground", dot: "bg-warning" },
+  vip: { label: "VIP", surface: "bg-primary text-white", dot: "bg-primary" },
 };
 const zoneOf = (z: string) => ZONES[z] ?? ZONES.main;
 
@@ -154,19 +153,14 @@ export default function TablesAdminPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <MapPin className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Mapa de Mesas</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><MapPin className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Mapa de Mesas</h1>
         <div className="flex-1" />
         <Link href="/floor"><Button variant="outline" size="sm"><Eye className="h-4 w-4 mr-1" /> Ver Salón</Button></Link>
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Nueva Mesa
         </Button>
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-7xl mx-auto p-6 space-y-6">
@@ -341,7 +335,7 @@ function FloorGrid({
               style={{ left: MARGIN, top: MARGIN, width: W - 2 * MARGIN, height: H - 2 * MARGIN }}
             >
               <span className="leading-none text-[11px] px-1 text-center truncate max-w-full">{t.name}</span>
-              <span className="mt-0.5 flex items-center gap-0.5 text-[9px] font-medium opacity-90">
+              <span className="mt-0.5 flex items-center gap-0.5 text-[11px] font-medium opacity-90">
                 <Users className="h-2.5 w-2.5" /> {t.seats}
               </span>
             </div>

@@ -9,12 +9,10 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Home,
   Star,
   Eye,
   EyeOff,
   QrCode,
-  LogOut,
   Loader2,
   AlertCircle,
   Printer,
@@ -22,7 +20,6 @@ import {
   ChevronUp,
   UtensilsCrossed,
 } from "lucide-react";
-import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -390,28 +387,12 @@ export default function AdminMenuPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/">
-          <Button variant="ghost" size="icon">
-            <Home className="h-5 w-5" />
-          </Button>
-        </Link>
-        <LayoutDashboard className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Gestión de Menú</h1>
-        <ThemeToggle />
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><LayoutDashboard className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Gestión de Menú</h1>
         <div className="flex-1" />
         <Button variant="outline" onClick={() => setShowQR(true)}>
           <QrCode className="h-4 w-4 mr-2" /> Código QR
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={async () => {
-            await supabase.auth.signOut();
-            window.location.href = "/login";
-          }}
-        >
-          <LogOut className="h-5 w-5" />
         </Button>
       </header>
 
@@ -461,17 +442,17 @@ export default function AdminMenuPage() {
                             <div className="flex items-center gap-1.5">
                               <p className="font-medium truncate">{p.name}</p>
                               {p.featured && (
-                                <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500 shrink-0" />
+                                <Star className="h-3.5 w-3.5 text-warning fill-warning shrink-0" />
                               )}
                               {!p.available && (
-                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">Oculto</Badge>
+                                <Badge variant="outline" className="text-[11px] px-1.5 py-0 shrink-0">Oculto</Badge>
                               )}
                             </div>
                             <p className="text-primary font-bold tabular-nums">${p.price.toFixed(2)}</p>
                             {p.track_stock && (
                               <span className={`inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md ${
                                 (p.stock ?? 0) <= 5
-                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                  ? "bg-warning/10 text-warning dark:bg-warning/40 dark:text-warning"
                                   : "bg-muted text-muted-foreground"
                               }`}>
                                 Stock: {p.stock ?? "—"}
@@ -781,9 +762,11 @@ export default function AdminMenuPage() {
                 </div>
               )}
             </div>
-            <Button className="w-full bg-primary hover:bg-primary/90" onClick={saveProd}>
-              {editingProd ? "Guardar Cambios" : "Crear Producto"}
-            </Button>
+            <div className="sticky bottom-0 z-10 -mx-4 border-t bg-popover/95 px-4 py-3 backdrop-blur">
+              <Button className="w-full h-10" onClick={saveProd}>
+                {editingProd ? "Guardar cambios" : "Crear producto"}
+              </Button>
+            </div>
 
             {/* Recipe section — only shown when editing */}
             {editingProd && (
@@ -826,7 +809,7 @@ export default function AdminMenuPage() {
                     const price = parseFloat(prodPrice) || 0;
                     const margin = price > 0 ? ((price - recipeCost) / price) * 100 : 0;
                     return (
-                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 space-y-1.5">
+                      <div className="bg-success/10 border border-success/30 rounded-lg p-3 space-y-1.5">
                         <div className="flex justify-between text-sm">
                           <span className="text-muted-foreground">Costo de receta</span>
                           <span className="font-semibold">${recipeCost.toFixed(2)}</span>
@@ -834,12 +817,12 @@ export default function AdminMenuPage() {
                         {price > 0 && (
                           <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Margen estimado</span>
-                            <span className={`font-semibold ${margin >= 0 ? "text-emerald-600" : "text-destructive"}`}>
+                            <span className={`font-semibold ${margin >= 0 ? "text-success" : "text-destructive"}`}>
                               {margin.toFixed(0)}% (${(price - recipeCost).toFixed(2)})
                             </span>
                           </div>
                         )}
-                        <Button size="sm" variant="outline" className="w-full mt-1 border-emerald-300"
+                        <Button size="sm" variant="outline" className="w-full mt-1 border-success/30"
                           onClick={applyRecipeCost}>
                           Usar como costo del producto
                         </Button>

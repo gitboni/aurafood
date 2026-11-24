@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ModifierGroup, Modifier, Product } from "@/lib/types";
 import {
-  Home, LogOut, Plus, Pencil, Trash2, Sliders, Check,
+  Plus, Pencil, Trash2, Sliders, Check,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,7 +16,6 @@ import { Separator } from "@/components/ui/separator";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 
 export default function ModifiersPage() {
@@ -133,18 +131,13 @@ export default function ModifiersPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Sliders className="h-5 w-5 text-teal-500" />
-        <h1 className="text-xl font-bold">Modificadores de Producto</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Sliders className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Modificadores de Producto</h1>
         <div className="flex-1" />
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openGroupDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Nuevo Grupo
         </Button>
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-4xl mx-auto p-6 space-y-6">
@@ -162,7 +155,7 @@ export default function ModifiersPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <CardTitle>{group.name}</CardTitle>
-                  {group.required && <Badge className="bg-red-100 text-red-700">Obligatorio</Badge>}
+                  {group.required && <Badge className="bg-destructive/10 text-destructive">Obligatorio</Badge>}
                   <Badge variant="outline">Máx: {group.max_select}</Badge>
                 </div>
                 <div className="flex gap-1">
@@ -183,7 +176,7 @@ export default function ModifiersPage() {
                 <div key={mod.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
                   <span className="font-medium text-sm">{mod.name}</span>
                   <div className="flex items-center gap-2">
-                    {mod.price > 0 && <Badge className="bg-green-100 text-green-700">+${mod.price.toFixed(2)}</Badge>}
+                    {mod.price > 0 && <Badge className="bg-success/10 text-success">+${mod.price.toFixed(2)}</Badge>}
                     <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => deleteModifier(mod.id)}>
                       <Trash2 className="h-3 w-3" />
                     </Button>

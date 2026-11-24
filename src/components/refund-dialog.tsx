@@ -85,7 +85,7 @@ export function RefundDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Undo2 className="h-5 w-5 text-rose-500" />
+            <Undo2 className="h-5 w-5 text-destructive" />
             Devolución / Reembolso
           </DialogTitle>
         </DialogHeader>
@@ -101,7 +101,7 @@ export function RefundDialog({
               <span className="tabular-nums">${Number(order.total).toFixed(2)}</span>
             </div>
             {refundedSoFar > 0 && (
-              <div className="flex justify-between text-rose-600">
+              <div className="flex justify-between text-destructive">
                 <span>Ya reembolsado</span>
                 <span className="tabular-nums">-${refundedSoFar.toFixed(2)}</span>
               </div>
@@ -122,8 +122,8 @@ export function RefundDialog({
                   onClick={() => setReason(r)}
                   className={`px-2.5 py-1 rounded-full border text-xs transition-all ${
                     reason === r
-                      ? "bg-rose-50 border-rose-400 text-rose-700"
-                      : "border-gray-200 text-muted-foreground hover:border-gray-300"
+                      ? "bg-destructive/10 border-destructive/60 text-destructive"
+                      : "border-border text-muted-foreground hover:border-border"
                   }`}
                 >
                   {r}
@@ -134,8 +134,8 @@ export function RefundDialog({
                 onClick={() => setReason("custom")}
                 className={`px-2.5 py-1 rounded-full border text-xs transition-all ${
                   reason === "custom"
-                    ? "bg-rose-50 border-rose-400 text-rose-700"
-                    : "border-gray-200 text-muted-foreground hover:border-gray-300"
+                    ? "bg-destructive/10 border-destructive/60 text-destructive"
+                    : "border-border text-muted-foreground hover:border-border"
                 }`}
               >
                 Otro…
@@ -177,8 +177,8 @@ export function RefundDialog({
                   onClick={() => setMethod(m)}
                   className={`py-2 px-2 rounded-lg border text-xs font-medium transition-all ${
                     method === m
-                      ? "bg-rose-50 border-rose-400 text-rose-700"
-                      : "border-gray-200 text-muted-foreground hover:border-gray-300"
+                      ? "bg-destructive/10 border-destructive/60 text-destructive"
+                      : "border-border text-muted-foreground hover:border-border"
                   }`}
                 >
                   {METHOD_LABELS[m]}
@@ -195,7 +195,7 @@ export function RefundDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button className="bg-rose-500 hover:bg-rose-600 text-white" disabled={invalid || saving} onClick={save}>
+          <Button className="bg-destructive hover:bg-destructive/90 text-white" disabled={invalid || saving} onClick={save}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Registrar reembolso
           </Button>

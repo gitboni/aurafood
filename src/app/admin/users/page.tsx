@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Profile, UserRole } from "@/lib/types";
 import {
-  Home, LogOut, UserPlus, Shield, Users, Trash2,
+  UserPlus, Shield, Users, Trash2,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,13 +15,12 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 import { useTenantId } from "@/lib/tenant-client";
 import { createStaffUser } from "./actions";
 
 const ROLE_LABELS: Record<UserRole, string> = { admin: "Administrador", cashier: "Cajero", kitchen: "Cocina" };
-const ROLE_COLORS: Record<UserRole, string> = { admin: "bg-blue-100 text-blue-800", cashier: "bg-orange-100 text-orange-800", kitchen: "bg-green-100 text-green-800" };
+const ROLE_COLORS: Record<UserRole, string> = { admin: "bg-info/10 text-info", cashier: "bg-warning/10 text-warning", kitchen: "bg-success/10 text-success" };
 
 export default function UsersPage() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -95,15 +93,10 @@ export default function UsersPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Users className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Gestión de Usuarios</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Users className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Gestión de Usuarios</h1>
         <div className="flex-1" />
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-3xl mx-auto p-6 space-y-6">
@@ -171,8 +164,8 @@ export default function UsersPage() {
           </div>
         </div>
 
-        <Card className="bg-blue-50 border-blue-200">
-          <CardContent className="p-4 text-sm text-blue-700">
+        <Card className="bg-info/10 border-info/30">
+          <CardContent className="p-4 text-sm text-info">
             <p className="font-bold mb-1">Permisos por rol:</p>
             <ul className="space-y-1">
               <li><strong>Administrador:</strong> Acceso completo — POS, Cocina, Admin, Reportes, Usuarios</li>

@@ -14,10 +14,10 @@ import { toast } from "sonner";
 import { createAnnouncement, toggleAnnouncement, deleteAnnouncement } from "./actions";
 
 const TYPE_STYLES: Record<string, string> = {
-  info: "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30",
-  warning: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
-  maintenance: "bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/30",
-  success: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  info: "bg-info/10 text-info dark:text-info border-info/60",
+  warning: "bg-warning/10 text-warning dark:text-warning border-warning/60",
+  maintenance: "bg-primary/10 text-primary dark:text-primary border-primary/60",
+  success: "bg-success/10 text-success dark:text-success border-success/60",
 };
 const TYPE_LABEL: Record<string, string> = {
   info: "Info", warning: "Aviso", maintenance: "Mantenimiento", success: "Buena noticia",
@@ -108,7 +108,7 @@ export function AnnouncementRow({
   return (
     <div className={`p-3 rounded-lg border ${TYPE_STYLES[row.type] ?? "border-border"} ${!row.active || expired ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wide shrink-0 mt-0.5">
+        <span className="text-[11px] font-bold uppercase tracking-wide shrink-0 mt-0.5">
           {TYPE_LABEL[row.type] ?? row.type}
         </span>
         <p className="flex-1 text-sm">{row.message}</p>
@@ -120,7 +120,7 @@ export function AnnouncementRow({
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       </div>
-      <p className="text-[10px] text-muted-foreground mt-1.5 tabular-nums">
+      <p className="text-[11px] text-muted-foreground mt-1.5 tabular-nums">
         {new Date(row.created_at).toLocaleString("es-MX")}
         {row.expires_at && ` · expira ${new Date(row.expires_at).toLocaleString("es-MX")}`}
         {expired && " · vencido"}

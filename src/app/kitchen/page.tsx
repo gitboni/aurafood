@@ -1,5 +1,7 @@
 "use client";
 
+import { OpsNav } from "@/components/ops-nav";
+
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Order, OrderItem } from "@/lib/types";
@@ -7,15 +9,12 @@ import {
   ChefHat,
   Clock,
   CheckCircle2,
-  Home,
   RefreshCw,
   Volume2,
   VolumeX,
-  LogOut,
   Loader2,
   XCircle,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +24,6 @@ import { LowStockAlert } from "@/components/low-stock-alert";
 import { autoPrintEscPos, buildKitchenTicket, pairPrinter } from "@/lib/escpos";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
-import { ThemeToggle } from '@/components/theme-toggle';
 import { useTenantId } from "@/lib/tenant-client";
 
 function playNotificationSound() {
@@ -222,38 +220,22 @@ export default function KitchenPage() {
   const ready = orders.filter((o) => o.status === "ready");
 
   return (
-    <div className="min-h-screen bg-gray-900 dark:bg-slate-950 text-white">
-      <header className="bg-gray-800 dark:bg-slate-900 border-b border-gray-700 px-6 py-4 flex items-center gap-4">
-        <Link href="/">
-          <Button variant="ghost" size="icon" className="text-white hover:bg-gray-700">
-            <Home className="h-5 w-5" />
-          </Button>
-        </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-white hover:bg-gray-700"
-          onClick={async () => {
-            await supabase.auth.signOut();
-            window.location.href = "/login";
-          }}
-        >
-          <LogOut className="h-5 w-5" />
-        </Button>
-        <ChefHat className="h-6 w-6 text-green-400" />
-        <h1 className="text-xl font-bold">Cocina — AuraFood</h1>
+    <div className="dark min-h-screen bg-background text-foreground">
+      <header className="bg-card border-b border-border px-6 py-3 flex flex-wrap items-center gap-4">
+        <OpsNav showTheme={false} />
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary"><ChefHat className="h-5 w-5" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Cocina</h1>
         <div className="flex-1" />
         <LowStockAlert />
-        <ThemeToggle />
         <div className="flex gap-4 text-sm items-center">
           {avgPrepMin != null && (
-            <span className="text-gray-300 bg-gray-700/50 px-2 py-0.5 rounded">
+            <span className="text-muted-foreground bg-muted px-2 py-0.5 rounded">
               ⌀ {Math.round(avgPrepMin)}m prep
             </span>
           )}
-          <span className="text-yellow-400">● {pending.length} Pendientes</span>
-          <span className="text-blue-400">● {preparing.length} Preparando</span>
-          <span className="text-green-400">● {ready.length} Listos</span>
+          <span className="text-warning">● {pending.length} Pendientes</span>
+          <span className="text-info">● {preparing.length} Preparando</span>
+          <span className="text-success">● {ready.length} Listos</span>
         </div>
         {autoPrint && (
           <Button
@@ -263,7 +245,7 @@ export default function KitchenPage() {
               const ok = await pairPrinter();
               toast[ok ? "success" : "error"](ok ? "Impresora conectada" : "No se conectó");
             }}
-            className="border-gray-600 text-white hover:bg-gray-700"
+            className="border-border text-foreground hover:bg-muted"
             title="Conectar impresora térmica (una vez)"
           >
             <Printer className="h-4 w-4" />
@@ -273,7 +255,7 @@ export default function KitchenPage() {
           variant="outline"
           size="sm"
           onClick={toggleSound}
-          className="border-gray-600 text-white hover:bg-gray-700"
+          className="border-border text-foreground hover:bg-muted"
         >
           {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
         </Button>
@@ -281,7 +263,7 @@ export default function KitchenPage() {
           variant="outline"
           size="sm"
           onClick={loadOrders}
-          className="border-gray-600 text-white hover:bg-gray-700"
+          className="border-border text-foreground hover:bg-muted"
         >
           <RefreshCw className="h-4 w-4 mr-1" /> Actualizar
         </Button>
@@ -289,24 +271,27 @@ export default function KitchenPage() {
 
       {loading ? (
         <div className="flex items-center justify-center h-[calc(100vh-73px)]">
-          <Loader2 className="h-8 w-8 animate-spin text-green-400" />
+          <Loader2 className="h-8 w-8 animate-spin text-success" />
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-4 p-4 h-[calc(100vh-73px)]">
           <div className="space-y-3 overflow-y-auto">
-            <h2 className="text-lg font-bold text-yellow-400 flex items-center gap-2 sticky top-0 bg-gray-900 py-1">
+            <h2 className="text-base font-semibold uppercase tracking-wide text-warning flex items-center gap-2 sticky top-0 z-10 bg-background/95 backdrop-blur py-2">
               <Clock className="h-5 w-5" /> Pendientes ({pending.length})
             </h2>
+            {pending.length === 0 && (
+              <div className="rounded-xl border border-dashed border-border/70 px-4 py-10 text-center text-sm text-muted-foreground">Sin pedidos nuevos</div>
+            )}
             {pending.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
-                color="border-yellow-500"
+                color="border-warning/60"
                 timeSince={timeSince}
                 onCancel={() => setPinTarget(order.id)}
                 actions={
                   <Button
-                    className="w-full bg-blue-600 hover:bg-blue-700 transition-transform hover:scale-105"
+                    className="w-full bg-info hover:bg-info/90 transition-transform hover:scale-105"
                     onClick={() => updateStatus(order.id, "preparing")}
                   >
                     Empezar a Preparar
@@ -317,19 +302,22 @@ export default function KitchenPage() {
           </div>
 
           <div className="space-y-3 overflow-y-auto">
-            <h2 className="text-lg font-bold text-blue-400 flex items-center gap-2 sticky top-0 bg-gray-900 py-1">
+            <h2 className="text-base font-semibold uppercase tracking-wide text-info flex items-center gap-2 sticky top-0 z-10 bg-background/95 backdrop-blur py-2">
               <RefreshCw className="h-5 w-5" /> Preparando ({preparing.length})
             </h2>
+            {preparing.length === 0 && (
+              <div className="rounded-xl border border-dashed border-border/70 px-4 py-10 text-center text-sm text-muted-foreground">Nada en preparación</div>
+            )}
             {preparing.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
-                color="border-blue-500"
+                color="border-info/60"
                 timeSince={timeSince}
                 onCancel={() => setPinTarget(order.id)}
                 actions={
                   <Button
-                    className="w-full bg-green-600 hover:bg-green-700 transition-transform hover:scale-105"
+                    className="w-full bg-success hover:bg-success/90 transition-transform hover:scale-105"
                     onClick={() => updateStatus(order.id, "ready")}
                   >
                     ¡Listo!
@@ -340,21 +328,24 @@ export default function KitchenPage() {
           </div>
 
           <div className="space-y-3 overflow-y-auto">
-            <h2 className="text-lg font-bold text-green-400 flex items-center gap-2 sticky top-0 bg-gray-900 py-1">
+            <h2 className="text-base font-semibold uppercase tracking-wide text-success flex items-center gap-2 sticky top-0 z-10 bg-background/95 backdrop-blur py-2">
               <CheckCircle2 className="h-5 w-5" /> Listos ({ready.length})
             </h2>
+            {ready.length === 0 && (
+              <div className="rounded-xl border border-dashed border-border/70 px-4 py-10 text-center text-sm text-muted-foreground">Nada listo para entregar</div>
+            )}
             {ready.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
-                color="border-green-500"
+                color="border-success/60"
                 timeSince={timeSince}
                 onCancel={() => setPinTarget(order.id)}
                 actions={
                   <div className="space-y-2">
                     {order.customer_phone && (
                       <Button
-                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className="w-full bg-success hover:bg-success/90 text-success-foreground"
                         onClick={() => {
                           const phone = (order.customer_phone || "").replace(/\D/g, "");
                           const msg = encodeURIComponent(
@@ -367,7 +358,7 @@ export default function KitchenPage() {
                       </Button>
                     )}
                     <Button
-                      className="w-full bg-gray-600 hover:bg-gray-700 transition-transform hover:scale-105"
+                      className="w-full bg-muted text-foreground hover:bg-muted/80 transition-transform hover:scale-105"
                       onClick={() => updateStatus(order.id, "delivered")}
                     >
                       Entregado
@@ -418,13 +409,13 @@ function OrderCard({
   const ageMin = Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000);
   const ageClass =
     ageMin >= 10
-      ? "border-red-500 text-red-300 bg-red-900/30 animate-pulse"
+      ? "border-destructive/60 text-destructive bg-destructive/30 animate-pulse"
       : ageMin >= 5
-      ? "border-amber-500 text-amber-300 bg-amber-900/20"
-      : "border-gray-600 text-gray-300";
+      ? "border-warning/60 text-warning bg-warning/20"
+      : "border-border text-muted-foreground";
 
   return (
-    <Card className={`bg-gray-800 border-l-4 ${color} text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/20 animate-in fade-in slide-in-from-bottom-2`}>
+    <Card className={`bg-card border-l-4 ${color} text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/20 animate-in fade-in slide-in-from-bottom-2`}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-2xl font-bold">#{order.order_number}</CardTitle>
@@ -435,7 +426,7 @@ function OrderCard({
             <Button
               size="icon"
               variant="ghost"
-              className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-900/30"
+              className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/30"
               onClick={onCancel}
               title="Cancelar orden"
             >
@@ -443,21 +434,21 @@ function OrderCard({
             </Button>
           </div>
         </div>
-        <div className="flex gap-2 text-sm text-gray-400">
+        <div className="flex gap-2 text-sm text-muted-foreground">
           {order.customer_name && <span>{order.customer_name}</span>}
           {order.customer_table && <span>Mesa {order.customer_table}</span>}
           <Badge
             variant="outline"
             className={`text-xs ${
               order.source === "qr"
-                ? "border-purple-500 text-purple-400"
-                : "border-orange-500 text-orange-400"
+                ? "border-primary/60 text-primary"
+                : "border-warning/60 text-warning"
             }`}
           >
             {order.source === "qr" ? "QR" : "POS"}
           </Badge>
           {order.order_type && order.order_type !== "dine_in" && (
-            <Badge variant="outline" className="text-xs border-cyan-500 text-cyan-300">
+            <Badge variant="outline" className="text-xs border-info/60 text-info">
               {order.order_type === "takeout" ? "🥡 Llevar" : "🛵 Delivery"}
             </Badge>
           )}
@@ -467,16 +458,16 @@ function OrderCard({
         {order.order_items?.map((item: OrderItem) => (
           <div key={item.id} className="flex justify-between text-sm">
             <span>
-              <span className="font-bold text-orange-400">{item.quantity}x</span>{" "}
+              <span className="font-bold text-warning">{item.quantity}x</span>{" "}
               {item.product_name}
             </span>
             {item.notes && (
-              <span className="text-xs text-yellow-400 italic">({item.notes})</span>
+              <span className="text-xs text-warning italic">({item.notes})</span>
             )}
           </div>
         ))}
         {order.notes && (
-          <p className="text-xs text-yellow-300 bg-yellow-900/30 p-2 rounded mt-2">
+          <p className="text-xs text-warning bg-warning/30 p-2 rounded mt-2">
             📝 {order.notes}
           </p>
         )}

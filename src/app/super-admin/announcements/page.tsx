@@ -41,7 +41,7 @@ export default async function AnnouncementsPage() {
       </div>
 
       {tableMissing && (
-        <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 text-sm">
+        <div className="p-3 rounded-lg bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning/30 text-warning dark:text-warning text-sm">
           ⚠️ La tabla <code>announcements</code> no existe. Ejecuta <code>supabase-saas-patch7.sql</code>.
         </div>
       )}

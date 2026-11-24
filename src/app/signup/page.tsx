@@ -87,7 +87,7 @@ export default function SignupPage() {
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
             <Store className="h-6 w-6" />
           </div>
-          <p className="mb-1 text-[10px] tracking-[0.4em] uppercase text-gold-gradient font-semibold">
+          <p className="mb-1 text-[11px] tracking-[0.4em] uppercase text-gold-gradient font-semibold">
             — AuraFood —
           </p>
           <h1 className="font-display text-3xl font-medium tracking-tight text-primary">
@@ -102,16 +102,16 @@ export default function SignupPage() {
           <CardHeader className="pb-2">
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <Check className="h-3 w-3 text-emerald-500" /> Menú QR
+                <Check className="h-3 w-3 text-success" /> Menú QR
               </span>
               <span className="flex items-center gap-1">
-                <Check className="h-3 w-3 text-emerald-500" /> POS + Cocina
+                <Check className="h-3 w-3 text-success" /> POS + Cocina
               </span>
               <span className="flex items-center gap-1">
-                <Check className="h-3 w-3 text-emerald-500" /> Inventario
+                <Check className="h-3 w-3 text-success" /> Inventario
               </span>
               <span className="flex items-center gap-1">
-                <Check className="h-3 w-3 text-emerald-500" /> Reportes
+                <Check className="h-3 w-3 text-success" /> Reportes
               </span>
             </div>
           </CardHeader>

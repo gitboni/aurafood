@@ -52,7 +52,7 @@ export function Sparkline({
         ))}
       </svg>
       {labels && (
-        <div className="flex justify-between text-[10px] text-muted-foreground mt-1 px-1">
+        <div className="flex justify-between text-[11px] text-muted-foreground mt-1 px-1">
           {labels.map((l) => (
             <span key={l} className="tabular-nums">{l}</span>
           ))}

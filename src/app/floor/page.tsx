@@ -1,17 +1,18 @@
 "use client";
 
+import { OpsNav } from "@/components/ops-nav";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { FloorTable, Order } from "@/lib/types";
 import {
-  Home, LogOut, MapPin, RefreshCw, Loader2, Settings,
+  MapPin, RefreshCw, Loader2, Settings,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useTenantId } from "@/lib/tenant-client";
 
 const GRID_COLS = 12;
@@ -21,14 +22,14 @@ const CELL = 72; // px per cell on the floor view (larger than admin)
 type TableStatus = "free" | "occupied" | "ready" | "attention";
 
 const STATUS_STYLE: Record<TableStatus, { bg: string; ring: string; label: string; dot: string }> = {
-  free:      { bg: "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
-               ring: "ring-slate-300 dark:ring-slate-600", label: "Libre", dot: "bg-slate-400" },
-  occupied:  { bg: "bg-blue-500 text-white",
-               ring: "ring-blue-400", label: "Ocupada", dot: "bg-blue-300" },
-  ready:     { bg: "bg-green-500 text-white animate-pulse",
-               ring: "ring-green-300", label: "Lista para servir", dot: "bg-green-300" },
-  attention: { bg: "bg-red-500 text-white animate-pulse",
-               ring: "ring-red-300", label: "Necesita atención", dot: "bg-red-300" },
+  free:      { bg: "bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground",
+               ring: "ring-border dark:ring-border", label: "Libre", dot: "bg-muted-foreground/30" },
+  occupied:  { bg: "bg-info text-info-foreground",
+               ring: "ring-info/40", label: "Ocupada", dot: "bg-info/70" },
+  ready:     { bg: "bg-success text-white animate-pulse",
+               ring: "ring-success/40", label: "Lista para servir", dot: "bg-success/70" },
+  attention: { bg: "bg-destructive text-white animate-pulse",
+               ring: "ring-destructive/40", label: "Necesita atención", dot: "bg-destructive/70" },
 };
 
 export default function FloorPage() {
@@ -102,25 +103,21 @@ export default function FloorPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <MapPin className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Salón</h1>
+      <header className="sticky top-0 z-20 bg-card/95 backdrop-blur border-b px-6 py-3 flex flex-wrap items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><MapPin className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Salón</h1>
         <div className="flex-1" />
         <div className="hidden md:flex items-center gap-3 text-sm">
-          <span className="flex items-center gap-1.5 text-slate-500"><span className="h-2.5 w-2.5 rounded-full bg-slate-400" /> {free} Libres</span>
-          <span className="flex items-center gap-1.5 text-blue-600"><span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> {occupied} Ocupadas</span>
-          <span className="flex items-center gap-1.5 text-green-600"><span className="h-2.5 w-2.5 rounded-full bg-green-500" /> {ready} Listas</span>
+          <span className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" /> {free} Libres</span>
+          <span className="flex items-center gap-1.5 text-info"><span className="h-2.5 w-2.5 rounded-full bg-info" /> {occupied} Ocupadas</span>
+          <span className="flex items-center gap-1.5 text-success"><span className="h-2.5 w-2.5 rounded-full bg-success" /> {ready} Listas</span>
           {attention > 0 && (
-            <span className="flex items-center gap-1.5 text-red-600 font-bold"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> {attention} ⚠</span>
+            <span className="flex items-center gap-1.5 text-destructive font-bold"><span className="h-2.5 w-2.5 rounded-full bg-destructive" /> {attention} ⚠</span>
           )}
         </div>
         <Link href="/admin/tables"><Button variant="outline" size="sm"><Settings className="h-4 w-4 mr-1" /> Editar mapa</Button></Link>
         <Button variant="ghost" size="icon" onClick={load} title="Actualizar"><RefreshCw className="h-4 w-4" /></Button>
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
+        <OpsNav />
       </header>
 
       <div className="p-6">
@@ -169,9 +166,9 @@ export default function FloorPage() {
                     >
                       <span className="text-sm font-bold leading-tight">{t.name}</span>
                       {activeOrders.length === 0 ? (
-                        <span className="text-[10px] opacity-80">{t.seats}p</span>
+                        <span className="text-[11px] opacity-80">{t.seats}p</span>
                       ) : (
-                        <span className="text-[10px] opacity-90">${totalAmt.toFixed(0)}</span>
+                        <span className="text-[11px] opacity-90">${totalAmt.toFixed(0)}</span>
                       )}
                     </button>
                   );
@@ -194,12 +191,12 @@ export default function FloorPage() {
               </Card>
 
               {ready > 0 && (
-                <Card className="border-green-200 bg-green-50 dark:bg-green-950/30">
+                <Card className="border-success/30 bg-success/10 dark:bg-success/30">
                   <CardContent className="p-4">
-                    <p className="font-bold text-green-700 dark:text-green-300 text-sm">🟢 Listas para servir</p>
+                    <p className="font-bold text-success dark:text-success text-sm">🟢 Listas para servir</p>
                     <div className="mt-2 space-y-1">
                       {tables.filter(t => statusFor(t).status === "ready").map(t => (
-                        <Badge key={t.id} variant="outline" className="border-green-500 text-green-700 dark:text-green-300 mr-1">
+                        <Badge key={t.id} variant="outline" className="border-success/60 text-success dark:text-success mr-1">
                           {t.name}
                         </Badge>
                       ))}
@@ -209,12 +206,12 @@ export default function FloorPage() {
               )}
 
               {attention > 0 && (
-                <Card className="border-red-200 bg-red-50 dark:bg-red-950/30">
+                <Card className="border-destructive/30 bg-destructive/10 dark:bg-destructive/30">
                   <CardContent className="p-4">
-                    <p className="font-bold text-red-700 dark:text-red-300 text-sm">⚠ Llevan +30 min</p>
+                    <p className="font-bold text-destructive dark:text-destructive text-sm">⚠ Llevan +30 min</p>
                     <div className="mt-2 space-y-1">
                       {tables.filter(t => statusFor(t).status === "attention").map(t => (
-                        <Badge key={t.id} variant="outline" className="border-red-500 text-red-700 dark:text-red-300 mr-1">
+                        <Badge key={t.id} variant="outline" className="border-destructive/60 text-destructive dark:text-destructive mr-1">
                           {t.name}
                         </Badge>
                       ))}

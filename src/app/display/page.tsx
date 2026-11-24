@@ -65,7 +65,7 @@ export default function DisplayPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-950 to-black text-white p-6 flex flex-col">
+    <div className="dark min-h-screen bg-gradient-to-br from-background via-background to-black text-foreground p-6 flex flex-col">
       {/* Header */}
       <header className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
@@ -76,75 +76,75 @@ export default function DisplayPage() {
           )}
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight">{restaurantName}</h1>
-            <p className="text-sm text-gray-400">Estado de pedidos en tiempo real</p>
+            <p className="text-sm text-muted-foreground">Estado de pedidos en tiempo real</p>
           </div>
         </div>
         <div className="text-right">
           <div className="text-3xl font-bold tabular-nums">
             {new Date(now).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
           </div>
-          <p className="text-xs text-gray-400">{new Date(now).toLocaleDateString("es-MX", { weekday: "long", day: "2-digit", month: "long" })}</p>
+          <p className="text-xs text-muted-foreground">{new Date(now).toLocaleDateString("es-MX", { weekday: "long", day: "2-digit", month: "long" })}</p>
         </div>
       </header>
 
       <div className="grid grid-cols-2 gap-6 flex-1">
         {/* Preparing */}
-        <section className="bg-blue-950/40 border border-blue-500/30 rounded-3xl p-6 overflow-hidden">
+        <section className="bg-info/40 border border-info/60 rounded-3xl p-6 overflow-hidden">
           <div className="flex items-center gap-3 mb-5">
-            <ChefHat className="h-8 w-8 text-blue-400" />
+            <ChefHat className="h-8 w-8 text-info" />
             <h2 className="text-3xl font-bold">Preparando</h2>
-            <span className="ml-auto bg-blue-500/20 text-blue-200 px-4 py-1 rounded-full text-2xl font-bold tabular-nums">
+            <span className="ml-auto bg-info/20 text-info px-4 py-1 rounded-full text-2xl font-bold tabular-nums">
               {preparing.length}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-3">
             {preparing.map((o) => (
-              <div key={o.id} className="bg-blue-900/30 border border-blue-500/20 rounded-2xl p-4 flex flex-col items-center">
+              <div key={o.id} className="bg-info/30 border border-info/60 rounded-2xl p-4 flex flex-col items-center">
                 <span className="text-5xl font-extrabold tabular-nums">#{o.order_number}</span>
                 {o.customer_table && (
-                  <span className="mt-1 text-blue-300 font-medium">Mesa {o.customer_table}</span>
+                  <span className="mt-1 text-info font-medium">Mesa {o.customer_table}</span>
                 )}
-                <span className="mt-2 text-xs text-blue-300/70 flex items-center gap-1">
+                <span className="mt-2 text-xs text-info flex items-center gap-1">
                   <Clock className="h-3 w-3" /> {minsAgo(o.created_at)}
                 </span>
               </div>
             ))}
             {preparing.length === 0 && (
-              <p className="col-span-3 text-center text-blue-300/60 py-8 italic">Sin pedidos en preparación</p>
+              <p className="col-span-3 text-center text-info py-8 italic">Sin pedidos en preparación</p>
             )}
           </div>
         </section>
 
         {/* Ready */}
-        <section className="bg-emerald-950/40 border border-emerald-500/30 rounded-3xl p-6 overflow-hidden">
+        <section className="bg-success/40 border border-success/60 rounded-3xl p-6 overflow-hidden">
           <div className="flex items-center gap-3 mb-5">
-            <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+            <CheckCircle2 className="h-8 w-8 text-success" />
             <h2 className="text-3xl font-bold">¡Listos para recoger!</h2>
-            <span className="ml-auto bg-emerald-500/20 text-emerald-200 px-4 py-1 rounded-full text-2xl font-bold tabular-nums">
+            <span className="ml-auto bg-success/20 text-success px-4 py-1 rounded-full text-2xl font-bold tabular-nums">
               {ready.length}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-3">
             {ready.map((o) => (
               <div key={o.id}
-                className="bg-emerald-900/40 border-2 border-emerald-400/50 rounded-2xl p-4 flex flex-col items-center animate-pulse">
-                <span className="text-6xl font-extrabold tabular-nums text-emerald-200">#{o.order_number}</span>
+                className="bg-success/40 border-2 border-success/60 rounded-2xl p-4 flex flex-col items-center animate-pulse">
+                <span className="text-6xl font-extrabold tabular-nums text-success">#{o.order_number}</span>
                 {o.customer_name && (
-                  <span className="mt-1 text-emerald-300 font-semibold truncate max-w-full">{o.customer_name}</span>
+                  <span className="mt-1 text-success font-semibold truncate max-w-full">{o.customer_name}</span>
                 )}
                 {o.customer_table && (
-                  <span className="mt-0.5 text-emerald-300/80 text-sm">Mesa {o.customer_table}</span>
+                  <span className="mt-0.5 text-success text-sm">Mesa {o.customer_table}</span>
                 )}
               </div>
             ))}
             {ready.length === 0 && (
-              <p className="col-span-3 text-center text-emerald-300/60 py-8 italic">Nada listo todavía</p>
+              <p className="col-span-3 text-center text-success py-8 italic">Nada listo todavía</p>
             )}
           </div>
         </section>
       </div>
 
-      <footer className="text-center text-xs text-gray-500 mt-6">
+      <footer className="text-center text-xs text-muted-foreground mt-6">
         Sigue tu pedido escaneando el código QR de tu mesa
       </footer>
     </div>

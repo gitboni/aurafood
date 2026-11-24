@@ -201,12 +201,12 @@ export default async function SuperAdminDashboard() {
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               Activos
             </CardTitle>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success/10 text-success dark:text-success">
               <Activity className="h-3.5 w-3.5" />
             </span>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <div className="text-2xl font-bold tabular-nums text-success dark:text-success">
               {active}
             </div>
           </CardContent>
@@ -216,7 +216,7 @@ export default async function SuperAdminDashboard() {
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               En trial
             </CardTitle>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-warning/10 text-warning dark:text-warning">
               <Clock className="h-3.5 w-3.5" />
             </span>
           </CardHeader>
@@ -225,7 +225,7 @@ export default async function SuperAdminDashboard() {
               {onTrial.length}
             </div>
             {trialExpiringSoon > 0 && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+              <p className="text-[11px] text-warning dark:text-warning mt-1">
                 {trialExpiringSoon} vence en &lt;3 días
               </p>
             )}
@@ -236,14 +236,14 @@ export default async function SuperAdminDashboard() {
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               Suspendidos
             </CardTitle>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/10 text-red-600 dark:text-red-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-destructive/10 text-destructive dark:text-destructive">
               <AlertOctagon className="h-3.5 w-3.5" />
             </span>
           </CardHeader>
           <CardContent>
             <div
               className={`text-2xl font-bold tabular-nums ${
-                suspended > 0 ? "text-red-600 dark:text-red-400" : ""
+                suspended > 0 ? "text-destructive dark:text-destructive" : ""
               }`}
             >
               {suspended}
@@ -255,12 +255,12 @@ export default async function SuperAdminDashboard() {
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               MRR estimado
             </CardTitle>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success/10 text-success dark:text-success">
               <DollarSign className="h-3.5 w-3.5" />
             </span>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <div className="text-2xl font-bold tabular-nums text-success dark:text-success">
               ${mrr}
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
@@ -286,12 +286,12 @@ export default async function SuperAdminDashboard() {
               <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 GMV del mes
               </CardTitle>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success/10 text-success dark:text-success">
                 <DollarSign className="h-3.5 w-3.5" />
               </span>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <div className="text-2xl font-bold tabular-nums text-success dark:text-success">
                 ${gmvMonth.toLocaleString("es-MX", { maximumFractionDigits: 0 })}
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">
@@ -335,7 +335,7 @@ export default async function SuperAdminDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <AlertOctagon className="h-4 w-4 text-red-500" /> En riesgo
+                  <AlertOctagon className="h-4 w-4 text-destructive" /> En riesgo
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
                   Tenants con poca o nula actividad reciente — buen candidato a
@@ -349,7 +349,7 @@ export default async function SuperAdminDashboard() {
                     return (
                       <Link key={t.id} href={`/super-admin/restaurants/${t.id}`}
                         className="flex items-center gap-3 p-2.5 rounded-lg border bg-card hover:bg-muted/50 transition-colors">
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${style.color} tabular-nums`}>
+                        <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${style.color} tabular-nums`}>
                           {t.score}
                         </span>
                         <div className="flex-1 min-w-0">
@@ -370,7 +370,7 @@ export default async function SuperAdminDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-emerald-500" /> Hot leads
+                  <TrendingUp className="h-4 w-4 text-success" /> Hot leads
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
                   Trials con alta actividad esta semana — empuja la conversión a Pro.
@@ -381,7 +381,7 @@ export default async function SuperAdminDashboard() {
                   {hotLeads.map((t) => (
                     <Link key={t.id} href={`/super-admin/restaurants/${t.id}`}
                       className="flex items-center gap-3 p-2.5 rounded-lg border bg-card hover:bg-muted/50 transition-colors">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500 text-white tabular-nums">
+                      <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-success text-success-foreground tabular-nums">
                         {t.orders_7d}
                       </span>
                       <div className="flex-1 min-w-0">
@@ -404,7 +404,7 @@ export default async function SuperAdminDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-500" /> Trials activos
+              <Clock className="h-4 w-4 text-warning" /> Trials activos
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -435,7 +435,7 @@ export default async function SuperAdminDashboard() {
                     <span
                       className={`text-sm font-medium tabular-nums ${
                         urgent
-                          ? "text-red-600 dark:text-red-400"
+                          ? "text-destructive dark:text-destructive"
                           : "text-muted-foreground"
                       }`}
                     >

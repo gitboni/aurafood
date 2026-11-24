@@ -12,10 +12,10 @@ import { toast } from "sonner";
 import { resetUserPassword, changeUserRole, type UserRow } from "./actions";
 
 const ROLE_STYLES: Record<string, string> = {
-  super_admin: "bg-violet-500 text-white",
-  admin: "bg-blue-500 text-white",
-  cashier: "bg-amber-500 text-white",
-  kitchen: "bg-emerald-500 text-white",
+  super_admin: "bg-primary text-white",
+  admin: "bg-info text-info-foreground",
+  cashier: "bg-warning text-warning-foreground",
+  kitchen: "bg-success text-success-foreground",
 };
 
 export function UsersTable({ initial }: { initial: UserRow[] }) {
@@ -87,8 +87,8 @@ export function UsersTable({ initial }: { initial: UserRow[] }) {
       </div>
 
       {resetResult && (
-        <div className="mx-3 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 space-y-2">
-          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+        <div className="mx-3 rounded-lg border border-success/60 bg-success/5 p-3 space-y-2">
+          <p className="text-sm font-medium text-success dark:text-success">
             ✓ Contraseña reseteada para {resetResult.email}
           </p>
           <div className="font-mono text-sm bg-card rounded-md border p-2">
@@ -139,7 +139,7 @@ export function UsersTable({ initial }: { initial: UserRow[] }) {
                 </td>
                 <td className="px-3 py-2">
                   {u.role === "super_admin" ? (
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${ROLE_STYLES[u.role]}`}>
+                    <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${ROLE_STYLES[u.role]}`}>
                       super_admin
                     </span>
                   ) : (

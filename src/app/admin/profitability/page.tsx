@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useTenantId } from "@/lib/tenant-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,9 +10,8 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { ThemeToggle } from "@/components/theme-toggle";
 import {
-  Home, LogOut, Calculator, AlertTriangle, TrendingUp, ArrowDown, ArrowUp,
+  Calculator, AlertTriangle, TrendingUp, ArrowDown, ArrowUp,
   DollarSign, Percent, Loader2, Search,
 } from "lucide-react";
 import {
@@ -114,15 +112,10 @@ export default function ProfitabilityPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Calculator className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Rentabilidad</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Calculator className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Rentabilidad</h1>
         <div className="flex-1" />
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-6xl mx-auto p-6 space-y-6">
@@ -177,8 +170,8 @@ export default function ProfitabilityPage() {
               />
               <div className="flex items-center gap-2">
                 <span className={`text-2xl font-bold tabular-nums ${
-                  costMultiplier > 1 ? "text-red-600 dark:text-red-400"
-                  : costMultiplier < 1 ? "text-emerald-600 dark:text-emerald-400"
+                  costMultiplier > 1 ? "text-destructive dark:text-destructive"
+                  : costMultiplier < 1 ? "text-success dark:text-success"
                   : ""
                 }`}>
                   {costMultiplier === 1 ? "—"
@@ -194,7 +187,7 @@ export default function ProfitabilityPage() {
               <p className="text-xs text-muted-foreground">
                 Con un cambio del {costMultiplier > 1 ? "+" : "−"}{Math.abs((costMultiplier - 1) * 100).toFixed(0)}%
                 {" "}en el costo de ingredientes, la ganancia mensual estimada sería de{" "}
-                <strong className={kpi.totalProfit > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
+                <strong className={kpi.totalProfit > 0 ? "text-success dark:text-success" : "text-destructive dark:text-destructive"}>
                   ${kpi.totalProfit.toFixed(0)}
                 </strong>.
               </p>
@@ -237,7 +230,7 @@ export default function ProfitabilityPage() {
                   <span className="text-xs text-muted-foreground tabular-nums w-20 text-right">
                     ${c.revenue_30d.toFixed(0)}
                   </span>
-                  <span className="font-semibold tabular-nums w-20 text-right text-emerald-600 dark:text-emerald-400">
+                  <span className="font-semibold tabular-nums w-20 text-right text-success dark:text-success">
                     ${c.profit_30d.toFixed(0)}
                   </span>
                 </div>
@@ -329,14 +322,14 @@ export default function ProfitabilityPage() {
                       <tr key={p.id} className="border-b last:border-0 hover:bg-muted/30">
                         <td className="px-3 py-2">
                           <p className="font-medium truncate max-w-[200px]" title={p.name}>{p.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{p.category_name}</p>
+                          <p className="text-[11px] text-muted-foreground">{p.category_name}</p>
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">${p.price.toFixed(2)}</td>
                         <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
                           {p.effective_cost > 0 ? `$${p.effective_cost.toFixed(2)}` : "—"}
                         </td>
                         <td className={`px-3 py-2 text-right tabular-nums font-semibold ${
-                          low ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+                          low ? "text-warning dark:text-warning" : "text-success dark:text-success"
                         }`}>
                           {p.effective_cost > 0 ? `${(p.margin_pct * 100).toFixed(0)}%` : "—"}
                           {low && p.effective_cost > 0 && (
@@ -351,7 +344,7 @@ export default function ProfitabilityPage() {
                         <td className="px-3 py-2 text-center">
                           {meta && (
                             <span
-                              className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full text-white ${meta.color}`}
+                              className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full text-white ${meta.color}`}
                               title={meta.hint}
                             >
                               {meta.label}
@@ -393,15 +386,15 @@ function KpiCard({
 }) {
   const bg = {
     primary: "bg-primary/10 text-primary",
-    emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    red: "bg-red-500/10 text-red-600 dark:text-red-400",
+    emerald: "bg-success/10 text-success dark:text-success",
+    amber: "bg-warning/10 text-warning dark:text-warning",
+    red: "bg-destructive/10 text-destructive dark:text-destructive",
     muted: "bg-muted text-muted-foreground",
   }[tint];
   const text = {
-    primary: "", emerald: "text-emerald-600 dark:text-emerald-400",
-    amber: "text-amber-600 dark:text-amber-400",
-    red: "text-red-600 dark:text-red-400", muted: "",
+    primary: "", emerald: "text-success dark:text-success",
+    amber: "text-warning dark:text-warning",
+    red: "text-destructive dark:text-destructive", muted: "",
   }[tint];
   return (
     <Card>
@@ -469,23 +462,23 @@ function BcgGrid({
                   </div>
                 ))}
                 {items.length > 8 && (
-                  <p className="text-[10px] text-muted-foreground text-center py-1">
+                  <p className="text-[11px] text-muted-foreground text-center py-1">
                     +{items.length - 8} más
                   </p>
                 )}
                 {items.length === 0 && (
-                  <p className="text-[10px] text-muted-foreground text-center py-3">—</p>
+                  <p className="text-[11px] text-muted-foreground text-center py-3">—</p>
                 )}
               </div>
             </div>
           );
         })}
       </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground">
+      <div className="flex justify-between text-[11px] text-muted-foreground">
         <span>← Alto volumen</span>
         <span>Bajo volumen →</span>
       </div>
-      <div className="text-[10px] text-muted-foreground mt-0.5">
+      <div className="text-[11px] text-muted-foreground mt-0.5">
         ↑ Alto margen &nbsp;·&nbsp; ↓ Bajo margen
       </div>
     </div>

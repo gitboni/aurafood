@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Shift, CashMovement } from "@/lib/types";
 import {
-  Home, LogOut, DollarSign, Clock, TrendingUp, AlertTriangle,
+  DollarSign, Clock, TrendingUp, AlertTriangle,
   ArrowDownCircle, ArrowUpCircle, Plus,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 import { useTenantId } from "@/lib/tenant-client";
 
@@ -190,22 +188,17 @@ export default function ShiftsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-card border-b px-6 py-4 flex items-center gap-4">
-        <Link href="/"><Button variant="ghost" size="icon"><Home className="h-5 w-5" /></Button></Link>
-        <Clock className="h-5 w-5 text-amber-500" />
-        <h1 className="text-xl font-bold">Corte de Caja</h1>
+      <header className="sticky top-14 lg:top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background/85 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Clock className="h-[18px] w-[18px]" /></span>
+        <h1 className="font-display text-2xl font-medium tracking-tight">Corte de Caja</h1>
         <div className="flex-1" />
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={async () => {
-          await supabase.auth.signOut(); window.location.href = "/login";
-        }}><LogOut className="h-5 w-5" /></Button>
       </header>
 
       <div className="max-w-4xl mx-auto p-6 space-y-6">
         {!currentShift ? (
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><DollarSign className="h-5 w-5 text-green-500" /> Abrir Turno</CardTitle>
+              <CardTitle className="flex items-center gap-2"><DollarSign className="h-5 w-5 text-success" /> Abrir Turno</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
@@ -217,13 +210,13 @@ export default function ShiftsPage() {
           </Card>
         ) : (
           <>
-            <Card className="border-green-200 bg-green-50">
+            <Card className="border-success/30 bg-success/10">
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2 text-green-700">
+                  <CardTitle className="flex items-center gap-2 text-success">
                     <Clock className="h-5 w-5" /> Turno Activo
                   </CardTitle>
-                  <Badge className="bg-green-500">Abierto</Badge>
+                  <Badge className="bg-success">Abierto</Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -231,35 +224,35 @@ export default function ShiftsPage() {
                   <div><p className="text-muted-foreground">Abierto por</p><p className="font-bold">{currentShift.user_name}</p></div>
                   <div><p className="text-muted-foreground">Hora apertura</p><p className="font-bold">{new Date(currentShift.opened_at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</p></div>
                   <div><p className="text-muted-foreground">Efectivo inicial</p><p className="font-bold">${currentShift.opening_cash.toFixed(2)}</p></div>
-                  <div><p className="text-muted-foreground">Ventas del turno</p><p className="font-bold text-green-600">${shiftStats.sales.toFixed(2)}</p></div>
+                  <div><p className="text-muted-foreground">Ventas del turno</p><p className="font-bold text-success">${shiftStats.sales.toFixed(2)}</p></div>
                 </div>
               </CardContent>
             </Card>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Órdenes</p><p className="text-2xl font-bold">{shiftStats.orders}</p></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Ventas Efectivo</p><p className="text-2xl font-bold text-green-600">${shiftStats.cashSales.toFixed(2)}</p></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Ventas Efectivo</p><p className="text-2xl font-bold text-success">${shiftStats.cashSales.toFixed(2)}</p></CardContent></Card>
               <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Esperado en caja</p><p className="text-2xl font-bold">${expected.toFixed(2)}</p></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Canceladas</p><p className="text-2xl font-bold text-red-500">{shiftStats.cancelled}</p></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><p className="text-sm text-muted-foreground">Canceladas</p><p className="text-2xl font-bold text-destructive">{shiftStats.cancelled}</p></CardContent></Card>
             </div>
 
             {/* Cash movements (entradas/salidas) */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-amber-500" /> Entradas / Salidas de Efectivo
+                  <DollarSign className="h-5 w-5 text-warning" /> Entradas / Salidas de Efectivo
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="flex gap-1">
                     <Button type="button" size="sm" variant={cashType === "out" ? "default" : "outline"}
-                      className={cashType === "out" ? "bg-red-500 hover:bg-red-600" : ""}
+                      className={cashType === "out" ? "bg-destructive hover:bg-destructive/90" : ""}
                       onClick={() => setCashType("out")}>
                       <ArrowUpCircle className="h-4 w-4 mr-1" /> Salida
                     </Button>
                     <Button type="button" size="sm" variant={cashType === "in" ? "default" : "outline"}
-                      className={cashType === "in" ? "bg-green-500 hover:bg-green-600" : ""}
+                      className={cashType === "in" ? "bg-success hover:bg-success/90" : ""}
                       onClick={() => setCashType("in")}>
                       <ArrowDownCircle className="h-4 w-4 mr-1" /> Entrada
                     </Button>
@@ -281,19 +274,19 @@ export default function ShiftsPage() {
                       <div key={m.id} className="flex items-center justify-between text-sm p-2 bg-muted/40 rounded">
                         <div className="flex items-center gap-2">
                           {m.type === "in"
-                            ? <ArrowDownCircle className="h-4 w-4 text-green-500" />
-                            : <ArrowUpCircle className="h-4 w-4 text-red-500" />}
+                            ? <ArrowDownCircle className="h-4 w-4 text-success" />
+                            : <ArrowUpCircle className="h-4 w-4 text-destructive" />}
                           <span>{m.reason}</span>
                           <span className="text-xs text-muted-foreground">· {m.created_by_name}</span>
                         </div>
-                        <span className={`font-bold ${m.type === "in" ? "text-green-600" : "text-red-600"}`}>
+                        <span className={`font-bold ${m.type === "in" ? "text-success" : "text-destructive"}`}>
                           {m.type === "in" ? "+" : "−"}${Number(m.amount).toFixed(2)}
                         </span>
                       </div>
                     ))}
                     <div className="flex justify-between text-sm pt-1 border-t">
-                      <span className="text-muted-foreground">Entradas: <span className="text-green-600 font-bold">+${cashIn.toFixed(2)}</span></span>
-                      <span className="text-muted-foreground">Salidas: <span className="text-red-600 font-bold">−${cashOut.toFixed(2)}</span></span>
+                      <span className="text-muted-foreground">Entradas: <span className="text-success font-bold">+${cashIn.toFixed(2)}</span></span>
+                      <span className="text-muted-foreground">Salidas: <span className="text-destructive font-bold">−${cashOut.toFixed(2)}</span></span>
                     </div>
                   </div>
                 )}
@@ -308,7 +301,7 @@ export default function ShiftsPage() {
                   <Input type="number" step="0.01" placeholder="0.00" value={closingCash} onChange={(e) => setClosingCash(e.target.value)} />
                 </div>
                 {diff !== null && (
-                  <div className={`p-3 rounded-lg flex items-center gap-2 ${diff === 0 ? "bg-green-100 text-green-700" : diff > 0 ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"}`}>
+                  <div className={`p-3 rounded-lg flex items-center gap-2 ${diff === 0 ? "bg-success/10 text-success" : diff > 0 ? "bg-info/10 text-info" : "bg-destructive/10 text-destructive"}`}>
                     {diff !== 0 && <AlertTriangle className="h-4 w-4" />}
                     <span className="font-bold">
                       Diferencia: {diff > 0 ? "+" : ""}${diff.toFixed(2)}
@@ -317,7 +310,7 @@ export default function ShiftsPage() {
                   </div>
                 )}
                 <Textarea placeholder="Notas del cierre (opcional)" value={closeNotes} onChange={(e) => setCloseNotes(e.target.value)} rows={2} />
-                <Button className="w-full bg-red-500 hover:bg-red-600 text-white" onClick={closeShift}>Cerrar Turno</Button>
+                <Button className="w-full bg-destructive hover:bg-destructive/90 text-white" onClick={closeShift}>Cerrar Turno</Button>
               </CardContent>
             </Card>
           </>
@@ -347,7 +340,7 @@ export default function ShiftsPage() {
                     <TableCell>${s.closing_cash?.toFixed(2) || "—"}</TableCell>
                     <TableCell>
                       {s.cash_difference != null ? (
-                        <span className={s.cash_difference === 0 ? "text-green-600" : s.cash_difference > 0 ? "text-blue-600" : "text-red-600"}>
+                        <span className={s.cash_difference === 0 ? "text-success" : s.cash_difference > 0 ? "text-info" : "text-destructive"}>
                           {s.cash_difference > 0 ? "+" : ""}${s.cash_difference.toFixed(2)}
                         </span>
                       ) : "—"}

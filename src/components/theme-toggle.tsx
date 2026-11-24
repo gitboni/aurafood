@@ -1,30 +1,30 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
+// El tema se aplica antes de pintar (script en app/layout.tsx), así que aquí
+// solo leemos la clase del <html> en vez de duplicar estado.
+function subscribe(cb: () => void) {
+  const obs = new MutationObserver(cb);
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => obs.disconnect();
+}
+const isDark = () => document.documentElement.classList.contains("dark");
 
-  useEffect(() => {
-    const saved = localStorage.getItem("aurafood-theme");
-    if (saved === "dark") {
-      document.documentElement.classList.add("dark");
-      setDark(true);
-    }
-  }, []);
+export function ThemeToggle() {
+  const dark = useSyncExternalStore(subscribe, isDark, () => false);
 
   function toggle() {
     const next = !dark;
-    setDark(next);
     document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("aurafood-theme", next ? "dark" : "light");
+    try { localStorage.setItem("aurafood-theme", next ? "dark" : "light"); } catch { /* sin storage */ }
   }
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggle} className="h-9 w-9">
-      {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+    <Button variant="ghost" size="icon" onClick={toggle} className="h-9 w-9" aria-label={dark ? "Modo claro" : "Modo oscuro"} title={dark ? "Modo claro" : "Modo oscuro"}>
+      {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
     </Button>
   );
 }
