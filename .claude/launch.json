@@ -6,7 +6,7 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000,
-      "cwd": "C:\\Users\\Usuario\\Desktop\\aurafood"
+      "cwd": "C:\\Users\\boni\\Desktop\\aurafood"
     }
   ]
 }

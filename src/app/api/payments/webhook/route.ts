@@ -1,12 +1,17 @@
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
 
   const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
-  if (webhookSecret) {
+  // Seguridad: sin secreto no se aceptan webhooks (antes se aceptaban sin firmar,
+  // y cualquiera podía marcar órdenes como pagadas).
+  if (!webhookSecret) {
+    return NextResponse.json({ error: "Webhook no configurado" }, { status: 503 });
+  }
+  {
     const signature = request.headers.get("x-signature") ?? "";
     const requestId = request.headers.get("x-request-id") ?? "";
     const ts = signature.split(",").find((p) => p.startsWith("ts="))?.split("=")[1];
@@ -26,7 +31,9 @@ export async function POST(request: NextRequest) {
     const manifest = `id:${parsedId};request-id:${requestId};ts:${ts};`;
     const expected = createHmac("sha256", webhookSecret).update(manifest).digest("hex");
 
-    if (expected !== v1) {
+    const a = Buffer.from(expected, "hex");
+    const b = Buffer.from(v1, "hex");
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
   }
@@ -39,10 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.type === "payment" && body.data?.id) {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = createAdminClient();
 
     const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
     if (!accessToken) return NextResponse.json({ ok: true });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // Manifest PWA dinámico por restaurante.
 // Cada tenant instala su propia "app" con su nombre y logo, en vez
@@ -16,10 +16,8 @@ export async function GET(
   let logo: string | null = null;
 
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    // Solo lee restaurantes activos y su logo (datos públicos)
+    const supabase = createAdminClient();
     const { data: tenant } = await supabase
       .from("restaurants")
       .select("id, name")

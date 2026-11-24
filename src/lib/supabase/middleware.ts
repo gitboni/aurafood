@@ -1,5 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { isLocalDb } from "@/lib/localdb/mode";
+import { createLocalServerClient } from "@/lib/localdb/server-shim";
 import { TENANT_ID_COOKIE, TENANT_SLUG_COOKIE, extractSlug } from "@/lib/tenant";
 
 export async function updateSession(request: NextRequest) {
@@ -7,7 +10,18 @@ export async function updateSession(request: NextRequest) {
     request,
   });
 
-  const supabase = createServerClient(
+  // Modo SQLite: cliente local con las cookies de la petición. La resolución
+  // del slug usa el cliente de servicio para distinguir "suspendido" de "no existe".
+  const local = isLocalDb
+    ? createLocalServerClient({ cookies: { get: (n) => request.cookies.get(n)?.value } })
+    : null;
+  const tenantLookup = isLocalDb
+    ? (createLocalServerClient({ service: true }) as unknown as SupabaseClient)
+    : null;
+
+  const supabase: SupabaseClient = local
+    ? (local as unknown as SupabaseClient)
+    : createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -43,7 +57,7 @@ export async function updateSession(request: NextRequest) {
     const existingSlug = request.cookies.get(TENANT_SLUG_COOKIE)?.value;
     if (existingSlug !== slugFromUrl) {
       // Validar contra la BD
-      const { data: tenant, error } = await supabase
+      const { data: tenant, error } = await (tenantLookup ?? supabase)
         .from("restaurants")
         .select("id, slug, status")
         .eq("slug", slugFromUrl)
