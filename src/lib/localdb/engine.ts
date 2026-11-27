@@ -20,6 +20,7 @@ import { okResult, errResult, type DbResult, type QuerySpec, type Filter } from 
 import { scopeFor, checkWrite, redact, type AuthCtx, type ScopeFilter } from "./policies";
 import { emitChange } from "./events";
 import { DbFailure } from "./errors";
+import { setStaffPin, staffPinStatus, verifyStaffPin } from "./staff-pins";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -510,6 +511,10 @@ function run(ctx: AuthCtx, spec: QuerySpec): DbResult {
 export function rpc(ctx: AuthCtx, fn: string, args: Record<string, unknown>): DbResult {
   try {
     if (fn === "assign_ncf") return assignNcf(ctx, args);
+    if (fn === "top_selling_products") return topSellingProducts(ctx, args);
+    if (fn === "set_staff_pin") return setStaffPin(ctx, args);
+    if (fn === "verify_staff_pin") return verifyStaffPin(ctx, args);
+    if (fn === "staff_pin_status") return staffPinStatus(ctx, args);
     throw new DbFailure(`Could not find the function public.${fn}`, "PGRST202", 404);
   } catch (e) {
     if (e instanceof DbFailure) return errResult(e.message, e.code, e.status);
@@ -517,11 +522,40 @@ export function rpc(ctx: AuthCtx, fn: string, args: Record<string, unknown>): Db
   }
 }
 
+/** Ranking agregado equivalente a la función SQL de Supabase para el POS. */
+function topSellingProducts(ctx: AuthCtx, args: Record<string, unknown>): DbResult {
+  const restaurantId = String(args.p_restaurant_id ?? "");
+  const since = String(args.p_since ?? "");
+  const scope = scopeFor(ctx, "order_items", "select");
+  if (scope.deny || ctx.kind === "anon") {
+    throw new DbFailure("Sin permiso para consultar ventas", "42501", 403);
+  }
+  if (ctx.kind === "user" && ctx.profile?.role !== "super_admin" && ctx.tenantId !== restaurantId) {
+    throw new DbFailure("Sin permiso para consultar otro restaurante", "42501", 403);
+  }
+  if (!restaurantId || Number.isNaN(Date.parse(since))) {
+    throw new DbFailure("Parámetros inválidos para top_selling_products", "22023", 400);
+  }
+  const rows = db().prepare(
+    `SELECT oi.product_id AS product_id, SUM(oi.quantity) AS quantity_sold
+       FROM order_items oi
+       INNER JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id
+      WHERE oi.restaurant_id = ? AND oi.created_at >= ? AND o.status = 'delivered'
+      GROUP BY oi.product_id
+      ORDER BY quantity_sold DESC, oi.product_id ASC
+      LIMIT 12`
+  ).all(restaurantId, since);
+  return okResult(rows);
+}
+
 /** Asigna el siguiente NCF de forma atómica (equivale a la función SQL assign_ncf). */
 function assignNcf(ctx: AuthCtx, args: Record<string, unknown>): DbResult {
   const restaurantId = String(args.p_restaurant_id ?? "");
   const tipo = String(args.p_tipo ?? "");
-  const scope = scopeFor(ctx, "ncf_sequences", "update");
+  // Cualquier usuario del restaurante (caja incluida) puede tomar el siguiente
+  // NCF al cobrar; editar las secuencias sigue siendo solo de administradores.
+  // Equivale a la función SECURITY DEFINER assign_ncf de Postgres.
+  const scope = scopeFor(ctx, "ncf_sequences", "select");
   if (scope.deny || ctx.kind === "anon") throw new DbFailure("Sin permiso para asignar NCF", "42501", 403);
   if (ctx.kind === "user" && ctx.profile?.role !== "super_admin" && ctx.tenantId !== restaurantId) {
     throw new DbFailure("Sin permiso para asignar NCF en otro restaurante", "42501", 403);

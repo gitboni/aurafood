@@ -1,21 +1,7 @@
 import type { Metadata } from "next";
-import { Geist, Fraunces } from "next/font/google";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
-
-const geist = Geist({
-  variable: "--font-sans",
-  subsets: ["latin"],
-});
-
-// Display font for premium titles and price numbers
-const fraunces = Fraunces({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "900"],
-  style: ["normal", "italic"],
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   let name = "El Buen Comer";
@@ -50,14 +36,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+// El service worker guarda en caché /_next/static (cache-first). En producción
+// esos archivos cambian de nombre en cada build, pero en `next dev` no: el
+// navegador seguiría usando código viejo. Por eso en desarrollo no se registra
+// y además se elimina cualquiera instalado antes, junto con su caché.
 function RegisterSW() {
-  return (
-    <script
-      dangerouslySetInnerHTML={{
-        __html: `if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}`,
-      }}
-    />
-  );
+  const script =
+    process.env.NODE_ENV === "production"
+      ? `if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}`
+      : `if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){var had=rs.length>0;rs.forEach(function(r){r.unregister()});if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})})}if(had&&!sessionStorage.getItem('aurafood-sw-cleared')){sessionStorage.setItem('aurafood-sw-cleared','1');location.reload()}}).catch(function(){})}`;
+  return <script dangerouslySetInnerHTML={{ __html: script }} />;
 }
 
 // Aplica el tema guardado antes de pintar (evita el destello claro→oscuro
@@ -78,7 +66,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning className={`${geist.variable} ${fraunces.variable} h-full antialiased`}>
+    <html lang="es" suppressHydrationWarning className="h-full antialiased">
       <head>
         <ThemeScript />
       </head>

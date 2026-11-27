@@ -1,6 +1,7 @@
 "use client";
 
 import { Order, Settings } from "@/lib/types";
+import { invoiceTitle, invoiceTotals, toPrinterText } from "@/lib/invoice";
 
 // ESC/POS command bytes
 const ESC = 0x1b;
@@ -11,7 +12,7 @@ function bytes(...arr: number[]) { return new Uint8Array(arr); }
 
 function concat(parts: (Uint8Array | string)[]): Uint8Array {
   const enc = new TextEncoder();
-  const chunks = parts.map((p) => (typeof p === "string" ? enc.encode(p) : p));
+  const chunks = parts.map((p) => (typeof p === "string" ? enc.encode(toPrinterText(p)) : p));
   const total = chunks.reduce((s, c) => s + c.length, 0);
   const out = new Uint8Array(total);
   let off = 0;
@@ -41,83 +42,103 @@ function row(left: string, right: string) {
 }
 function line(char = "-") { return char.repeat(WIDTH) + "\n"; }
 
-export function buildReceiptEscPos(order: Order, settings: Settings, paymentMethod?: "cash" | "card" | "transfer", amountPaid?: number): Uint8Array {
+export function buildReceiptEscPos(
+  order: Order,
+  settings: Settings,
+  paymentMethod?: "cash" | "card" | "transfer" | "mixed",
+  amountPaid?: number,
+  ncfExpires?: string | null
+): Uint8Array {
   const d = new Date(order.created_at);
-  const dateStr = d.toLocaleDateString("es-MX");
-  const timeStr = d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-  const total = Number(order.total);
-  const subtotal = Number(order.subtotal) || total;
-  const discountAmt = Number(order.discount_amount) || 0;
-  const tipAmt = Number(order.tip) || 0;
-  const change = paymentMethod === "cash" && amountPaid != null ? amountPaid - total : null;
-  const pmLabel = paymentMethod === "cash" ? "Efectivo" : paymentMethod === "card" ? "Tarjeta" : paymentMethod === "transfer" ? "Transferencia" : "";
+  const dateStr = d.toLocaleDateString("es-DO");
+  const timeStr = d.toLocaleTimeString("es-DO", { hour: "2-digit", minute: "2-digit" });
+  // Mismo cálculo que la factura en pantalla (lib/invoice.ts)
+  const t = invoiceTotals(order, settings);
+  const doc = invoiceTitle(order);
+  const m = (n: number) => `$${(Number(n) || 0).toFixed(2)}`;
+  const change = paymentMethod === "cash" && amountPaid != null ? amountPaid - t.total : null;
+  const pmLabel = paymentMethod === "cash" ? "Efectivo" : paymentMethod === "card" ? "Tarjeta" : paymentMethod === "transfer" ? "Transferencia" : paymentMethod === "mixed" ? "Mixto" : "";
+  const typeLabel = order.order_type === "takeout" ? "Para llevar" : order.order_type === "delivery" ? "Delivery" : "Comer aqui";
 
   const parts: (Uint8Array | string)[] = [];
   parts.push(INIT);
 
-  // Header
+  // Emisor
   parts.push(ALIGN_CENTER, BOLD_ON, SIZE_DOUBLE);
   parts.push(`${settings.restaurant_name}\n`);
   parts.push(SIZE_NORMAL, BOLD_OFF);
+  if (settings.razon_social && settings.razon_social !== settings.restaurant_name) parts.push(`${settings.razon_social}\n`);
+  if (settings.rnc) parts.push(`RNC ${settings.rnc}\n`);
+  else if (settings.rfc) parts.push(`RFC ${settings.rfc}\n`);
   if (settings.address) parts.push(`${settings.address}\n`);
-  if (settings.phone) parts.push(`Tel: ${settings.phone}\n`);
-  if (settings.rnc) parts.push(`RNC: ${settings.rnc}\n`);
-  else if (settings.rfc) parts.push(`RFC: ${settings.rfc}\n`);
+  if (settings.phone) parts.push(`Tel. ${settings.phone}\n`);
   parts.push(line("="));
 
-  // Folio + date
-  parts.push(ALIGN_LEFT);
-  parts.push(BOLD_ON, `Folio #${String(order.order_number).padStart(4, "0")}\n`, BOLD_OFF);
-  parts.push(`${dateStr}  ${timeStr}\n`);
-
-  // NCF
-  if (order.ncf) {
-    parts.push(BOLD_ON, `NCF: ${order.ncf}\n`, BOLD_OFF);
-    if (order.customer_rnc) {
-      const docLabel = order.customer_doc_type === "cedula" ? "Cedula" : order.customer_doc_type === "passport" ? "Pasaporte" : "RNC";
-      parts.push(`${docLabel} Cliente: ${order.customer_rnc}\n`);
-      if (order.customer_razon_social) parts.push(`R.Social: ${order.customer_razon_social}\n`);
+  // Documento
+  parts.push(BOLD_ON, `${doc.title.toUpperCase()}\n`, BOLD_OFF);
+  if (doc.fiscal) {
+    parts.push(BOLD_ON, `NCF ${order.ncf}\n`, BOLD_OFF);
+    if (ncfExpires) {
+      const exp = new Date(ncfExpires.length <= 10 ? `${ncfExpires}T12:00:00` : ncfExpires);
+      parts.push(`Valido hasta ${exp.toLocaleDateString("es-DO")}\n`);
     }
+  } else {
+    parts.push("Sin valor fiscal\n");
   }
+  parts.push(line("-"));
 
+  // Datos de la venta
+  parts.push(ALIGN_LEFT);
+  parts.push(row(`Folio #${String(order.order_number).padStart(4, "0")}`, order.source === "qr" ? "QR" : "Caja"));
+  parts.push(row(dateStr, timeStr));
+  parts.push(row("Servicio", typeLabel));
+  if (order.customer_table) parts.push(row("Mesa", order.customer_table));
   if (order.customer_name) parts.push(`Cliente: ${order.customer_name}\n`);
-  if (order.customer_table) parts.push(`Mesa: ${order.customer_table}\n`);
+  if (order.order_type === "delivery" && order.customer_phone) parts.push(`Tel: ${order.customer_phone}\n`);
+  if (order.customer_rnc) {
+    const docLabel = order.customer_doc_type === "cedula" ? "Cedula" : order.customer_doc_type === "passport" ? "Pasaporte" : "RNC";
+    parts.push(BOLD_ON, `${docLabel} cliente: ${order.customer_rnc}\n`, BOLD_OFF);
+    if (order.customer_razon_social) parts.push(`${order.customer_razon_social}\n`);
+  }
   parts.push(line("-"));
 
-  // Items
+  // Productos
   for (const it of order.order_items ?? []) {
-    parts.push(row(`${it.quantity}x ${it.product_name}`, `$${Number(it.subtotal).toFixed(2)}`));
-    if (it.notes) parts.push(`   ${it.notes}\n`);
+    parts.push(row(`${it.quantity} ${it.product_name}`, m(Number(it.subtotal))));
+    if (it.quantity > 1) parts.push(`   ${it.quantity} x ${m(Number(it.unit_price))}\n`);
+    if (it.notes) parts.push(`   > ${it.notes}\n`);
   }
+  parts.push(`${t.items} articulo${t.items === 1 ? "" : "s"}\n`);
   parts.push(line("-"));
 
-  // Totals
-  if (discountAmt > 0 || tipAmt > 0) {
-    parts.push(row("Subtotal:", `$${subtotal.toFixed(2)}`));
-    if (discountAmt > 0) parts.push(row(`Desc. ${Number(order.discount_percent) || 0}%:`, `-$${discountAmt.toFixed(2)}`));
-    if (tipAmt > 0) parts.push(row("Propina:", `$${tipAmt.toFixed(2)}`));
+  // Importes
+  parts.push(row("Subtotal", m(t.subtotal)));
+  if (t.discount > 0) parts.push(row(`Descuento${t.discountPct ? ` ${t.discountPct}%` : ""}`, `-${m(t.discount)}`));
+  if (t.taxEnabled) {
+    parts.push(row(`Base sin ${t.taxLabel}`, m(t.net)));
+    parts.push(row(`${t.taxLabel} ${t.taxRatePct}%${t.taxInclusive ? " incl." : ""}`, m(t.tax)));
   }
+  if (t.tip > 0) parts.push(row("Propina", m(t.tip)));
 
-  // Tax breakdown (tax-inclusive)
-  if (settings.tax_enabled) {
-    const rate = (settings.tax_rate ?? 18) / 100;
-    const taxLabel = settings.tax_label ?? "ITBIS";
-    const taxAmount = total - total / (1 + rate);
-    const baseEx = total - taxAmount;
-    parts.push(row(`Subtotal (sin ${taxLabel}):`, `$${baseEx.toFixed(2)}`));
-    parts.push(row(`${taxLabel} ${Number((rate * 100).toFixed(2))}%:`, `$${taxAmount.toFixed(2)}`));
-  }
-
+  parts.push(line("="));
   parts.push(BOLD_ON, SIZE_DOUBLE);
-  parts.push(row("TOTAL", `$${total.toFixed(2)}`));
+  parts.push(row("TOTAL", m(t.total)));
   parts.push(SIZE_NORMAL, BOLD_OFF);
+  parts.push(line("="));
 
+  // Pago
   if (paymentMethod) {
-    parts.push(line("-"));
-    parts.push(row("Forma de pago:", pmLabel));
+    parts.push(row("Forma de pago", pmLabel));
+    const pd = order.payment_details;
+    if (paymentMethod === "mixed" && pd) {
+      if (pd.cash > 0) parts.push(row("  Efectivo", m(pd.cash)));
+      if (pd.card > 0) parts.push(row("  Tarjeta", m(pd.card)));
+      if (pd.transfer > 0) parts.push(row("  Transferencia", m(pd.transfer)));
+      if (pd.change > 0) parts.push(BOLD_ON, row("Cambio", m(pd.change)), BOLD_OFF);
+    }
     if (paymentMethod === "cash" && amountPaid != null) {
-      parts.push(row("Recibido:", `$${amountPaid.toFixed(2)}`));
-      if (change != null && change >= 0) parts.push(BOLD_ON, row("Cambio:", `$${change.toFixed(2)}`), BOLD_OFF);
+      parts.push(row("Recibido", m(amountPaid)));
+      if (change != null && change >= 0) parts.push(BOLD_ON, row("Cambio", m(change)), BOLD_OFF);
     }
   }
 
@@ -128,7 +149,8 @@ export function buildReceiptEscPos(order: Order, settings: Settings, paymentMeth
 
   parts.push(line("="));
   parts.push(ALIGN_CENTER);
-  parts.push("Gracias por su preferencia\n");
+  parts.push("Gracias por su preferencia!\n");
+  parts.push(doc.fiscal ? "Conserve este comprobante fiscal\n" : "No es comprobante fiscal\n");
   parts.push(FEED(3));
   parts.push(CUT);
 

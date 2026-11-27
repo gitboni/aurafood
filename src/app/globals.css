@@ -60,6 +60,10 @@
 
 :root,
 .theme-light {
+  /* Fuentes locales del sistema: la compilación no depende de Google Fonts. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: Iowan Old Style, Palatino Linotype, Book Antiqua, Georgia, serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   /* Neutros cálidos (antes blanco/gris puros) */
   --background: oklch(0.985 0.004 75);
   --foreground: oklch(0.23 0.014 50);
@@ -276,9 +280,20 @@
     top: 0;
     width: 80mm;
   }
+  /* Reportes en tabla: ancho de página, no de ticket */
+  #receipt-content.print-wide {
+    width: 100%;
+  }
+  #receipt-content * {
+    visibility: visible;
+  }
 }
 /* Barras de desplazamiento discretas (menú lateral, listas) */
 * {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent) transparent;
 }
+
+/* Ocultar barra de scroll horizontal (chips de categorías) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

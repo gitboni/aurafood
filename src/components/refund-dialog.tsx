@@ -42,7 +42,9 @@ export function RefundDialog({
   const [reason, setReason] = useState("");
   const [custom, setCustom] = useState("");
   const [method, setMethod] = useState<RefundMethod>(
-    (order.payment_method as RefundMethod) || "cash"
+    order.payment_method === "cash" || order.payment_method === "card" || order.payment_method === "transfer"
+      ? order.payment_method
+      : "cash"
   );
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -169,6 +171,9 @@ export function RefundDialog({
 
           <div>
             <Label>Método de reembolso</Label>
+            {order.payment_method === "mixed" && (
+              <p className="mt-1 text-xs text-muted-foreground">Esta orden tuvo pago mixto; elige el método al que se devolverá este importe.</p>
+            )}
             <div className="grid grid-cols-2 gap-1.5 mt-1">
               {(Object.keys(METHOD_LABELS) as RefundMethod[]).map((m) => (
                 <button

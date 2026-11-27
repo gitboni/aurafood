@@ -11,9 +11,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BarChart3, Calculator, ChefHat, Clock, FileText, History, LayoutDashboard, LayoutGrid,
+  BarChart3, CalendarCheck, Calculator, ChefHat, Factory, Clock, FileText, History, LayoutDashboard, LayoutGrid,
   LogOut, MapPin, Megaphone, Menu as MenuIcon, Monitor, Package, Package2, QrCode, Settings,
-  ShieldCheck, ShoppingBag, Sliders, Store, Table2, TrendingUp, UserCircle, Users, type LucideIcon,
+  ShieldCheck, ShoppingBag, UserCheck, Sliders, Store, Table2, TrendingUp, UserCircle, Users, type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -48,12 +48,17 @@ const ADMIN_NAV: Group[] = [
       { href: "/admin/reports", label: "Reportes", icon: BarChart3 },
       { href: "/admin/profitability", label: "Rentabilidad", icon: Calculator },
       { href: "/admin/shifts", label: "Corte de caja", icon: Clock },
+      { href: "/admin/day-close", label: "Cierre del día", icon: CalendarCheck },
+      { href: "/admin/cashier-report", label: "Reporte de cajeros", icon: UserCheck },
       { href: "/admin/customers", label: "Clientes", icon: UserCircle },
     ],
   },
   {
     title: "Inventario",
-    items: [{ href: "/admin/inventory", label: "Stock e insumos", icon: Package }],
+    items: [
+      { href: "/admin/inventory", label: "Stock e insumos", icon: Package },
+      { href: "/admin/production", label: "Producción", icon: Factory },
+    ],
   },
   {
     title: "Configuración",

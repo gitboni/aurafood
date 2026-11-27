@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { purchaseToBase, weightedAverageCost } from "@/lib/production";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -51,6 +52,11 @@ export default function InventoryPage() {
   const [stock, setStock] = useState("");
   const [minStock, setMinStock] = useState("");
   const [costPerUnit, setCostPerUnit] = useState("");
+  const [yieldPct, setYieldPct] = useState("100");
+  const [purchaseUnit, setPurchaseUnit] = useState("");
+  const [purchaseFactor, setPurchaseFactor] = useState("1");
+  const [isPrep, setIsPrep] = useState(false);
+  const [batchYield, setBatchYield] = useState("");
 
   // Adjustment dialog
   const [adjustTarget, setAdjustTarget] = useState<Ingredient | null>(null);
@@ -170,9 +176,15 @@ export default function InventoryPage() {
       setStock(ing.stock.toString());
       setMinStock(ing.min_stock.toString());
       setCostPerUnit(ing.cost_per_unit.toString());
+      setYieldPct(String(ing.yield_pct ?? 100));
+      setPurchaseUnit(ing.purchase_unit ?? "");
+      setPurchaseFactor(String(ing.purchase_factor ?? 1));
+      setIsPrep(!!ing.is_prep);
+      setBatchYield(ing.batch_yield != null ? String(ing.batch_yield) : "");
     } else {
       setEditing(null);
       setName(""); setUnit("g"); setStock(""); setMinStock(""); setCostPerUnit("");
+      setYieldPct("100"); setPurchaseUnit(""); setPurchaseFactor("1"); setIsPrep(false); setBatchYield("");
     }
     setShowDialog(true);
   }
@@ -185,6 +197,11 @@ export default function InventoryPage() {
       stock: parseFloat(stock) || 0,
       min_stock: parseFloat(minStock) || 0,
       cost_per_unit: parseFloat(costPerUnit) || 0,
+      yield_pct: Math.min(100, Math.max(1, parseFloat(yieldPct) || 100)),
+      purchase_unit: purchaseUnit.trim() || null,
+      purchase_factor: parseFloat(purchaseFactor) > 0 ? parseFloat(purchaseFactor) : 1,
+      is_prep: isPrep,
+      batch_yield: isPrep && parseFloat(batchYield) > 0 ? parseFloat(batchYield) : null,
     };
     if (editing) {
       const { error } = await supabase
@@ -253,6 +270,22 @@ export default function InventoryPage() {
     setShowPurchase(true);
   }
 
+  function openSuggestedPurchase() {
+    setPurchaseSupplier("");
+    setPurchaseRows(lowStock.map((ingredient) => ({
+      ingredient_id: ingredient.id,
+      // Recomienda recuperar dos veces el mínimo para evitar una alerta inmediata.
+      // En unidades de compra si el insumo las tiene (redondeado hacia arriba)
+      qty: (() => {
+        const base = Math.max(ingredient.min_stock * 2 - ingredient.stock, ingredient.min_stock - ingredient.stock, 0);
+        const f = Number(ingredient.purchase_factor) > 1 ? Number(ingredient.purchase_factor) : 1;
+        return f > 1 ? String(Math.ceil(base / f)) : base.toFixed(2);
+      })(),
+      unitCost: (Number(ingredient.cost_per_unit || 0) * (Number(ingredient.purchase_factor) > 1 ? Number(ingredient.purchase_factor) : 1)).toFixed(2),
+    })));
+    setShowPurchase(true);
+  }
+
   const purchaseTotal = purchaseRows.reduce(
     (s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unitCost) || 0),
     0
@@ -265,23 +298,26 @@ export default function InventoryPage() {
     try {
       const note = purchaseSupplier ? `Compra: ${purchaseSupplier}` : "Compra";
       for (const row of valid) {
-        const qty = parseFloat(row.qty);
-        const unitCost = parseFloat(row.unitCost) || 0;
         const ing = ingredients.find((i) => i.id === row.ingredient_id);
         if (!ing) continue;
+        // Se compra en la unidad de compra (saco, caja…) y se guarda en la unidad base
+        const { qty, unitCost } = purchaseToBase(parseFloat(row.qty), parseFloat(row.unitCost) || 0, ing.purchase_factor);
+        const lineTotal = (parseFloat(row.qty) || 0) * (parseFloat(row.unitCost) || 0);
         await supabase.from("stock_movements").insert({
           restaurant_id: tenantId,
           ingredient_id: row.ingredient_id,
           type: "purchase",
           quantity: qty,
-          notes: note,
+          notes: `${note} · $${lineTotal.toFixed(2)}`,
           reference_id: null,
         });
-        // Add stock; update cost to latest unit cost when provided
+        // Costo promedio ponderado: el valor del inventario cuadra con lo pagado
         const update: { stock: number; cost_per_unit?: number } = {
-          stock: Number(ing.stock) + qty,
+          stock: Math.round((Number(ing.stock) + qty) * 1000) / 1000,
         };
-        if (unitCost > 0) update.cost_per_unit = unitCost;
+        if (unitCost > 0) {
+          update.cost_per_unit = weightedAverageCost(Number(ing.stock), Number(ing.cost_per_unit), qty, unitCost);
+        }
         await supabase.from("ingredients").update(update).eq("id", row.ingredient_id);
       }
       toast.success(`Compra registrada (${valid.length} ítems · $${purchaseTotal.toFixed(2)})`);
@@ -525,9 +561,12 @@ export default function InventoryPage() {
           {/* ── Ingredients tab ── */}
           <TabsContent value="ingredients" className="mt-4 space-y-3">
             {lowStock.length > 0 && (
-              <div className="p-3 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning/30 rounded-lg flex items-center gap-2 text-sm text-warning dark:text-warning">
+              <div className="p-3 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning/30 rounded-lg flex flex-wrap items-center gap-2 text-sm text-warning dark:text-warning">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>Stock bajo: <strong>{lowStock.map((i) => i.name).join(", ")}</strong></span>
+                <span className="flex-1">Stock bajo: <strong>{lowStock.map((i) => `${i.name} (faltan ${Math.max(i.min_stock * 2 - i.stock, 0).toFixed(0)} ${i.unit})`).join(", ")}</strong></span>
+                <Button size="sm" variant="outline" className="border-warning/50 bg-background text-warning hover:text-warning" onClick={openSuggestedPurchase}>
+                  <ShoppingCart className="mr-1 h-3.5 w-3.5" /> Preparar compra sugerida
+                </Button>
               </div>
             )}
 
@@ -758,6 +797,47 @@ export default function InventoryPage() {
                 <Input type="number" min="0" step="0.01" value={costPerUnit} onChange={(e) => setCostPerUnit(e.target.value)} placeholder="0.00" />
               </div>
             </div>
+            <div className="rounded-xl border bg-muted/30 p-3 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Rendimiento y compra</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Rendimiento %</Label>
+                  <Input type="number" min="1" max="100" step="0.1" value={yieldPct} onChange={(e) => setYieldPct(e.target.value)} placeholder="100" />
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Lo aprovechable tras limpiar o cocinar.{" "}
+                    {parseFloat(yieldPct) > 0 && parseFloat(yieldPct) < 100 && (
+                      <>Merma: {(100 - parseFloat(yieldPct)).toFixed(1)} %.</>
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <Label>Unidad de compra</Label>
+                  <Input value={purchaseUnit} onChange={(e) => setPurchaseUnit(e.target.value)} placeholder="Ej: saco, caja" />
+                </div>
+              </div>
+              {purchaseUnit.trim() && (
+                <div>
+                  <Label>¿Cuántos {unit} trae 1 {purchaseUnit.trim()}?</Label>
+                  <Input type="number" min="0.001" step="0.001" value={purchaseFactor} onChange={(e) => setPurchaseFactor(e.target.value)} placeholder="Ej: 25000" />
+                  {parseFloat(purchaseFactor) > 0 && parseFloat(costPerUnit) > 0 && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      1 {purchaseUnit.trim()} ≈ ${(parseFloat(purchaseFactor) * parseFloat(costPerUnit)).toFixed(2)} al costo actual
+                    </p>
+                  )}
+                </div>
+              )}
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={isPrep} onChange={(e) => setIsPrep(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+                Es una preparación propia (salsa, masa, fondo…)
+              </label>
+              {isPrep && (
+                <div>
+                  <Label>¿Cuánto rinde un lote? ({unit})</Label>
+                  <Input type="number" min="0.001" step="0.001" value={batchYield} onChange={(e) => setBatchYield(e.target.value)} placeholder="Ej: 2000" />
+                  <p className="mt-1 text-[11px] text-muted-foreground">Los componentes del lote se configuran en Producción → Preparaciones.</p>
+                </div>
+              )}
+            </div>
             <Button className="w-full bg-primary hover:bg-primary/90" onClick={saveIngredient}>
               {editing ? "Guardar Cambios" : "Crear Ingrediente"}
             </Button>
@@ -858,7 +938,7 @@ export default function InventoryPage() {
               <div className="grid grid-cols-[1fr_80px_90px_28px] gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1">
                 <span>Ingrediente</span>
                 <span>Cantidad</span>
-                <span>Costo unit.</span>
+                <span>Precio unit.</span>
                 <span></span>
               </div>
               {purchaseRows.map((row, idx) => {
@@ -873,7 +953,7 @@ export default function InventoryPage() {
                         setPurchaseRows((rows) =>
                           rows.map((r, i) =>
                             i === idx
-                              ? { ...r, ingredient_id: v, unitCost: r.unitCost || (ingr ? String(ingr.cost_per_unit) : "") }
+                              ? { ...r, ingredient_id: v, unitCost: r.unitCost || (ingr ? (Number(ingr.cost_per_unit) * (Number(ingr.purchase_factor) > 1 ? Number(ingr.purchase_factor) : 1)).toFixed(2) : "") }
                               : r
                           )
                         );
@@ -886,7 +966,7 @@ export default function InventoryPage() {
                       ))}
                     </select>
                     <Input
-                      type="number" min="0" step="0.001" placeholder={ing?.unit || "cant"}
+                      type="number" min="0" step="0.001" placeholder={ing?.purchase_unit || ing?.unit || "cant"}
                       value={row.qty}
                       onChange={(e) => setPurchaseRows((rows) => rows.map((r, i) => i === idx ? { ...r, qty: e.target.value } : r))}
                     />
@@ -901,6 +981,20 @@ export default function InventoryPage() {
                     >
                       <X className="h-4 w-4" />
                     </Button>
+                    {ing && parseFloat(row.qty) > 0 && (() => {
+                      const conv = purchaseToBase(parseFloat(row.qty), parseFloat(row.unitCost) || 0, ing.purchase_factor);
+                      const newCost = conv.unitCost > 0
+                        ? weightedAverageCost(Number(ing.stock), Number(ing.cost_per_unit), conv.qty, conv.unitCost)
+                        : Number(ing.cost_per_unit);
+                      return (
+                        <p className="col-span-4 -mt-1 px-1 text-[11px] text-muted-foreground">
+                          {ing.purchase_unit && Number(ing.purchase_factor) > 1
+                            ? <>{row.qty} {ing.purchase_unit} = <strong>{conv.qty.toLocaleString("es")} {ing.unit}</strong> a ${conv.unitCost.toFixed(4)}/{ing.unit} · </>
+                            : <>+{conv.qty.toLocaleString("es")} {ing.unit} · </>}
+                          costo promedio: ${Number(ing.cost_per_unit).toFixed(4)} → <strong>${newCost.toFixed(4)}</strong>/{ing.unit}
+                        </p>
+                      );
+                    })()}
                   </div>
                 );
               })}

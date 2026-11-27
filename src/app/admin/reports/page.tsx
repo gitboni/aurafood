@@ -385,6 +385,7 @@ export default function ReportsPage() {
                         <TableHead>Hora</TableHead>
                         <TableHead>Cliente / Mesa</TableHead>
                         <TableHead>Origen</TableHead>
+                        <TableHead>Pago</TableHead>
                         <TableHead>Estado</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                         <TableHead className="text-right">Acciones</TableHead>
@@ -404,6 +405,14 @@ export default function ReportsPage() {
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-xs">{o.source === "qr" ? "QR" : "POS"}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-xs text-muted-foreground">
+                              {o.payment_method === "cash" ? "💵 Efectivo" : o.payment_method === "card" ? "💳 Tarjeta" : o.payment_method === "transfer" ? "📱 Transferencia" : "🔀 Mixto"}
+                              {o.payment_method === "mixed" && o.payment_details && (
+                                <span className="block text-[11px]">E ${Number(o.payment_details.cash || 0).toFixed(2)} · T ${Number(o.payment_details.card || 0).toFixed(2)} · Tr ${Number(o.payment_details.transfer || 0).toFixed(2)}</span>
+                              )}
+                            </span>
                           </TableCell>
                           <TableCell>
                             <Badge className={STATUS_COLORS[o.status]}>{STATUS_LABELS[o.status]}</Badge>
@@ -449,7 +458,7 @@ export default function ReportsPage() {
                       ))}
                       {visibleOrders.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                          <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                             {search ? "Sin resultados para tu búsqueda" : "No hay órdenes para esta fecha"}
                           </TableCell>
                         </TableRow>
@@ -553,7 +562,7 @@ export default function ReportsPage() {
       {reprintOrder && (
         <Receipt
           order={reprintOrder}
-          paymentMethod={(reprintOrder.payment_method as "cash" | "card" | "transfer") ?? undefined}
+          paymentMethod={reprintOrder.payment_method ?? undefined}
           onClose={() => setReprintOrder(null)}
         />
       )}

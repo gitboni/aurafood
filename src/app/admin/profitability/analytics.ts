@@ -3,6 +3,7 @@
 // tiene filtros interactivos y simulador). Para velocidad llamamos a
 // Supabase en paralelo y armamos el dataset en memoria.
 
+import { grossQty, yieldOf } from "@/lib/production";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ProductRow = {
@@ -53,7 +54,7 @@ export async function loadProfitabilityData(
     // Recetas + costo del ingrediente, para recalcular el costo real
     supabase
       .from("product_recipes")
-      .select("product_id, quantity, ingredient:ingredients(cost_per_unit)")
+      .select("product_id, quantity, ingredient:ingredients(*)")
       .eq("restaurant_id", tenantId),
     // Ventas reales de los últimos 30 días — solo órdenes "delivered"
     // (las canceladas no cuentan como venta efectiva).
@@ -74,12 +75,13 @@ export async function loadProfitabilityData(
   const recipeRows = (recipeRes.data ?? []) as unknown as Array<{
     product_id: string;
     quantity: number;
-    ingredient: { cost_per_unit: number } | { cost_per_unit: number }[] | null;
+    ingredient: { cost_per_unit: number; yield_pct?: number | null } | { cost_per_unit: number; yield_pct?: number | null }[] | null;
   }>;
   const recipeCostByProduct = new Map<string, number>();
   for (const r of recipeRows) {
     const ing = Array.isArray(r.ingredient) ? r.ingredient[0] : r.ingredient;
-    const cost = Number(r.quantity) * (Number(ing?.cost_per_unit) || 0);
+    // Incluye la merma: se cuesta la cantidad bruta, igual que en Producción
+    const cost = grossQty(Number(r.quantity), yieldOf(ing ?? undefined)) * (Number(ing?.cost_per_unit) || 0);
     recipeCostByProduct.set(
       r.product_id,
       (recipeCostByProduct.get(r.product_id) ?? 0) + cost

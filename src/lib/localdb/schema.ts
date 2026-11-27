@@ -17,7 +17,23 @@
 const NOW = `(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 const TENANT = `restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE`;
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/**
+ * Columnas añadidas después de la primera versión. Se aplican con
+ * ALTER TABLE a las bases ya existentes (CREATE TABLE IF NOT EXISTS
+ * no modifica tablas que ya están creadas).
+ */
+export const COLUMN_MIGRATIONS: { table: string; column: string; ddl: string }[] = [
+  { table: "orders", column: "payment_details", ddl: "JSON" },
+  { table: "ingredients", column: "yield_pct", ddl: "REAL DEFAULT 100" },
+  { table: "shifts", column: "closing_breakdown", ddl: "JSON" },
+  { table: "shifts", column: "closed_by_name", ddl: "TEXT" },
+  { table: "ingredients", column: "purchase_unit", ddl: "TEXT" },
+  { table: "ingredients", column: "purchase_factor", ddl: "REAL DEFAULT 1" },
+  { table: "ingredients", column: "is_prep", ddl: "BOOLEAN DEFAULT 0" },
+  { table: "ingredients", column: "batch_yield", ddl: "REAL" },
+];
 
 export const SCHEMA_SQL = `
 -- ── Auth interna (no accesible desde /api/local/query) ─────────
@@ -219,7 +235,23 @@ CREATE TABLE IF NOT EXISTS ingredients (
   stock         REAL DEFAULT 0,
   min_stock     REAL DEFAULT 0,
   cost_per_unit REAL DEFAULT 0,
+  yield_pct       REAL DEFAULT 100,
+  purchase_unit   TEXT,
+  purchase_factor REAL DEFAULT 1,
+  is_prep         BOOLEAN DEFAULT 0,
+  batch_yield     REAL,
   created_at    TEXT DEFAULT ${NOW}
+);
+
+-- Componentes de una preparación (sub-receta): cantidades netas por lote
+CREATE TABLE IF NOT EXISTS prep_components (
+  id           TEXT PRIMARY KEY,
+  ${TENANT},
+  prep_id      TEXT NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+  component_id TEXT NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+  quantity     REAL NOT NULL DEFAULT 1,
+  created_at   TEXT DEFAULT ${NOW},
+  UNIQUE (prep_id, component_id)
 );
 
 CREATE TABLE IF NOT EXISTS product_recipes (
@@ -272,7 +304,30 @@ CREATE TABLE IF NOT EXISTS shifts (
   total_orders    INTEGER DEFAULT 0,
   total_cancelled INTEGER DEFAULT 0,
   notes           TEXT,
-  status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed'))
+  status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  closing_breakdown JSON,
+  closed_by_name  TEXT
+);
+
+-- Códigos de cajero (PIN cifrado). Tabla privada: solo por RPC.
+CREATE TABLE IF NOT EXISTS staff_pins (
+  user_id       TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  pin_hash      TEXT NOT NULL,
+  updated_at    TEXT DEFAULT ${NOW}
+);
+
+-- Cierre del día (reporte Z): foto inmutable de los totales
+CREATE TABLE IF NOT EXISTS day_closures (
+  id             TEXT PRIMARY KEY,
+  ${TENANT},
+  business_date  TEXT NOT NULL,
+  report         JSON NOT NULL,
+  notes          TEXT,
+  closed_by      TEXT,
+  closed_by_name TEXT,
+  created_at     TEXT DEFAULT ${NOW},
+  UNIQUE (restaurant_id, business_date)
 );
 
 CREATE TABLE IF NOT EXISTS cash_movements (
@@ -303,6 +358,7 @@ CREATE TABLE IF NOT EXISTS orders (
   discount_amount       REAL DEFAULT 0,
   tip                   REAL DEFAULT 0,
   payment_method        TEXT DEFAULT 'cash',
+  payment_details       JSON,
   order_type            TEXT DEFAULT 'dine_in',
   notes                 TEXT,
   cancel_reason         TEXT,
@@ -422,7 +478,7 @@ export const TENANT_TABLES = new Set([
   "customers", "ingredients", "stock_movements", "product_recipes",
   "floor_tables", "locations", "modifier_groups", "modifiers",
   "product_modifier_groups", "combos", "combo_items", "shifts",
-  "cash_movements", "audit_log", "ncf_sequences",
+  "cash_movements", "audit_log", "ncf_sequences", "prep_components", "day_closures",
 ]);
 
 /** Catálogo: lectura pública (menú QR), escritura solo admin. */
@@ -433,11 +489,11 @@ export const CATALOG_TABLES = new Set([
 
 /** Tablas de admin (escritura solo rol admin, lectura del tenant). */
 export const ADMIN_WRITE_TABLES = new Set([
-  ...CATALOG_TABLES, "ncf_sequences", "locations", "floor_tables",
+  ...CATALOG_TABLES, "ncf_sequences", "locations", "floor_tables", "prep_components", "day_closures",
 ]);
 
 /** Tablas internas: nunca accesibles por la API genérica. */
-export const PRIVATE_TABLES = new Set(["users", "sessions", "_meta"]);
+export const PRIVATE_TABLES = new Set(["users", "sessions", "_meta", "staff_pins"]);
 
 /** Tablas cuyos cambios se registran en audit_log (como en Postgres). */
 export const AUDITED: Record<string, ("insert" | "update" | "delete")[]> = {

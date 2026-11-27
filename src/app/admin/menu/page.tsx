@@ -1,5 +1,6 @@
 "use client";
 
+import { grossQty, yieldOf } from "@/lib/production";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
@@ -136,7 +137,7 @@ export default function AdminMenuPage() {
   async function loadProductRecipes(productId: string) {
     const { data } = await supabase
       .from("product_recipes")
-      .select("*, ingredient:ingredients(name, unit, cost_per_unit)")
+      .select("*, ingredient:ingredients(*)")
       .eq("product_id", productId);
     setProdRecipes((data ?? []) as ProductRecipe[]);
   }
@@ -145,8 +146,8 @@ export default function AdminMenuPage() {
   async function applyRecipeCost() {
     if (!editingProd) return;
     const cost = prodRecipes.reduce((s, r) => {
-      const ing = r.ingredient as unknown as { cost_per_unit?: number } | undefined;
-      return s + r.quantity * (Number(ing?.cost_per_unit) || 0);
+      const ing = r.ingredient as unknown as { cost_per_unit?: number; yield_pct?: number | null } | undefined;
+      return s + grossQty(r.quantity, yieldOf(ing)) * (Number(ing?.cost_per_unit) || 0);
     }, 0);
     const { error } = await supabase
       .from("products")
@@ -803,8 +804,8 @@ export default function AdminMenuPage() {
                   {/* Recipe cost summary */}
                   {prodRecipes.length > 0 && (() => {
                     const recipeCost = prodRecipes.reduce((s, r) => {
-                      const ing = r.ingredient as unknown as { cost_per_unit?: number } | undefined;
-                      return s + r.quantity * (Number(ing?.cost_per_unit) || 0);
+                      const ing = r.ingredient as unknown as { cost_per_unit?: number; yield_pct?: number | null } | undefined;
+                      return s + grossQty(r.quantity, yieldOf(ing)) * (Number(ing?.cost_per_unit) || 0);
                     }, 0);
                     const price = parseFloat(prodPrice) || 0;
                     const margin = price > 0 ? ((price - recipeCost) / price) * 100 : 0;

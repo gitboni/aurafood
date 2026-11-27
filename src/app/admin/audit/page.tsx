@@ -24,7 +24,12 @@ const ENTITY_LABELS: Record<string, string> = {
   orders: "Orden",
   settings: "Ajustes",
   profiles: "Usuario",
+  refunds: "Reembolso",
+  cash_movements: "Movimiento de caja",
+  shifts: "Turno",
 };
+
+const SENSITIVE_ENTITIES = new Set(["orders", "refunds", "cash_movements", "shifts", "settings", "profiles"]);
 
 const ACTION_LABELS: Record<string, string> = {
   create: "Creó",
@@ -39,6 +44,7 @@ export default function AuditPage() {
   const [search, setSearch] = useState("");
   const [entityFilter, setEntityFilter] = useState<string>("");
   const [actionFilter, setActionFilter] = useState<string>("");
+  const [sensitiveOnly, setSensitiveOnly] = useState(false);
 
   const supabase = createClient();
   const { tenantId } = useTenantId();
@@ -69,6 +75,7 @@ export default function AuditPage() {
         );
       })
     : entries;
+  const visibleEntries = sensitiveOnly ? filtered.filter((entry) => SENSITIVE_ENTITIES.has(entry.entity)) : filtered;
 
   function summarize(e: AuditEntry): string {
     const changes = e.changes;
@@ -124,7 +131,7 @@ export default function AuditPage() {
       <div className="max-w-5xl mx-auto p-6 space-y-4">
         <Card>
           <CardContent className="p-4 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto_auto] gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Buscar usuario, ID o cambio..."
@@ -145,18 +152,21 @@ export default function AuditPage() {
                 <option value="update">Editar</option>
                 <option value="delete">Eliminar</option>
               </select>
+              <Button type="button" variant={sensitiveOnly ? "default" : "outline"} size="sm" onClick={() => setSensitiveOnly((value) => !value)}>
+                Cambios sensibles
+              </Button>
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-0">
-            {filtered.length === 0 ? (
+            {visibleEntries.length === 0 ? (
               <p className="text-center text-muted-foreground py-12">Sin registros</p>
             ) : (
               <div className="divide-y">
-                {filtered.map((e) => (
-                  <div key={e.id} className="p-3 hover:bg-muted/30 flex items-start gap-3">
+                {visibleEntries.map((e) => (
+                  <div key={e.id} className={`p-3 hover:bg-muted/30 flex items-start gap-3 ${SENSITIVE_ENTITIES.has(e.entity) ? "border-l-2 border-warning/70" : ""}`}>
                     <div className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5 tabular-nums">
                       {new Date(e.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
                       <div className="text-[11px]">

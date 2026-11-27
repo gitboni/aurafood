@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+import { KeyRound } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTenantId } from "@/lib/tenant-client";
 import { createStaffUser } from "./actions";
 
@@ -29,6 +31,11 @@ export default function UsersPage() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("cashier");
   const [creating, setCreating] = useState(false);
+  // Códigos de cajero
+  const [withPin, setWithPin] = useState<Set<string>>(new Set());
+  const [pinTarget, setPinTarget] = useState<Profile | null>(null);
+  const [pinValue, setPinValue] = useState("");
+  const [savingPin, setSavingPin] = useState(false);
 
   const supabase = createClient();
   const { tenantId } = useTenantId();
@@ -44,6 +51,27 @@ export default function UsersPage() {
       .in("role", ["admin", "cashier", "kitchen"])
       .order("created_at");
     if (data) setProfiles(data);
+    const { data: ids } = await supabase.rpc("staff_pin_status", { p_restaurant_id: tenantId });
+    setWithPin(new Set(((ids ?? []) as unknown[]).map(String)));
+  }
+
+  function randomPin() {
+    const a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return String(1000 + (a[0] % 9000));
+  }
+
+  async function savePin(clear = false) {
+    if (!pinTarget) return;
+    if (!clear && !/^\d{4,6}$/.test(pinValue)) { toast.error("El código debe tener de 4 a 6 dígitos"); return; }
+    setSavingPin(true);
+    const { error } = await supabase.rpc("set_staff_pin", { p_user_id: pinTarget.id, p_pin: clear ? null : pinValue });
+    setSavingPin(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success(clear ? "Código eliminado" : `Código asignado a ${pinTarget.display_name}`);
+    setPinTarget(null);
+    setPinValue("");
+    loadProfiles();
   }
 
   useEffect(() => {
@@ -147,6 +175,11 @@ export default function UsersPage() {
                     <p className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString("es")}</p>
                   </div>
                   <Badge className={ROLE_COLORS[p.role]}>{ROLE_LABELS[p.role]}</Badge>
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setPinTarget(p); setPinValue(""); }}
+                    title="Código para identificarse en la caja del POS">
+                    <KeyRound className="h-3.5 w-3.5" />
+                    {withPin.has(p.id) ? "Cambiar código" : "Asignar código"}
+                  </Button>
                   <Select value={p.role} onValueChange={(v) => v && updateRole(p.id, v)}>
                     <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -163,6 +196,27 @@ export default function UsersPage() {
             ))}
           </div>
         </div>
+
+        <Dialog open={!!pinTarget} onOpenChange={(v) => !v && setPinTarget(null)}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader><DialogTitle>Código de caja · {pinTarget?.display_name}</DialogTitle></DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              Con este código la persona se identifica en el POS: abre su turno, cobra y hace su corte. Debe ser único en el restaurante.
+            </p>
+            <div className="flex gap-2">
+              <Input inputMode="numeric" maxLength={6} placeholder="4 a 6 dígitos" className="h-11 text-center font-mono text-xl tracking-[0.4em]"
+                value={pinValue} onChange={(e) => setPinValue(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+              <Button variant="outline" className="h-11" onClick={() => setPinValue(randomPin())}>Generar</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Anótalo y entrégaselo: por seguridad no se puede volver a ver, solo cambiar.</p>
+            <div className="flex gap-2">
+              {pinTarget && withPin.has(pinTarget.id) && (
+                <Button variant="ghost" className="text-destructive" disabled={savingPin} onClick={() => savePin(true)}>Quitar código</Button>
+              )}
+              <Button className="flex-1" disabled={savingPin || pinValue.length < 4} onClick={() => savePin(false)}>Guardar código</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         <Card className="bg-info/10 border-info/30">
           <CardContent className="p-4 text-sm text-info">

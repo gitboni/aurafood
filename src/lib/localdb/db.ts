@@ -6,7 +6,7 @@
 
 import path from "node:path";
 import fs from "node:fs";
-import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
+import { COLUMN_MIGRATIONS, SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
 import { seedIfEmpty } from "./seed";
 
 // Tipos mínimos de node:sqlite (@types/node 20 aún no los trae).
@@ -86,6 +86,12 @@ export function getStore(): Store {
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA_SQL);
+  for (const m of COLUMN_MIGRATIONS) {
+    const cols = db.prepare(`PRAGMA table_info("${m.table}")`).all() as { name: string }[];
+    if (!cols.some((c) => c.name === m.column)) {
+      db.exec(`ALTER TABLE "${m.table}" ADD COLUMN "${m.column}" ${m.ddl}`);
+    }
+  }
   db.exec(`CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT)`);
   db.prepare(`INSERT INTO _meta (key, value) VALUES ('schema_version', ?)
               ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(String(SCHEMA_VERSION));

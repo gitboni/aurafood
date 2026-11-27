@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { orderConsumption, type CostIngredient } from "@/lib/production";
 
 // Descuenta inventario de una orden según las recetas.
 //
@@ -40,14 +41,26 @@ export async function POST(request: NextRequest) {
     .limit(1);
   if (already?.length) return NextResponse.json({ ok: true, alreadyConsumed: true, lowStock: [] });
 
+  // select("*") para tolerar bases de Supabase que aún no tengan combo_id
   const { data: items } = await supabase
     .from("order_items")
-    .select("product_id, quantity")
+    .select("*")
     .eq("order_id", orderId);
-  const lines = (items ?? []).filter((i) => i.product_id);
+  const lines = (items ?? []) as { product_id: string | null; combo_id?: string | null; quantity: number }[];
   if (!lines.length) return NextResponse.json({ ok: true, lowStock: [] });
 
-  const productIds = [...new Set(lines.map((i) => i.product_id as string))];
+  // Los combos descuentan la receta de cada producto que incluyen
+  const comboIds = [...new Set(lines.map((l) => l.combo_id).filter(Boolean) as string[])];
+  const { data: comboItems } = comboIds.length
+    ? await supabase.from("combo_items").select("combo_id, product_id, quantity").in("combo_id", comboIds)
+    : { data: [] as { combo_id: string; product_id: string; quantity: number }[] };
+
+  const productIds = [...new Set([
+    ...lines.map((l) => l.product_id).filter(Boolean) as string[],
+    ...(comboItems ?? []).map((c) => c.product_id),
+  ])];
+  if (!productIds.length) return NextResponse.json({ ok: true, lowStock: [] });
+
   const { data: recipes } = await supabase
     .from("product_recipes")
     .select("product_id, ingredient_id, quantity")
@@ -56,13 +69,18 @@ export async function POST(request: NextRequest) {
 
   if (!recipes?.length) return NextResponse.json({ ok: true, lowStock: [] });
 
-  const consumption: Record<string, number> = {};
-  for (const item of lines) {
-    for (const r of recipes.filter((r) => r.product_id === item.product_id)) {
-      consumption[r.ingredient_id] =
-        (consumption[r.ingredient_id] ?? 0) + Number(r.quantity) * Number(item.quantity);
-    }
-  }
+  // Rendimiento de cada insumo: se descuenta la cantidad BRUTA (con merma)
+  const ingIds = [...new Set(recipes.map((r) => r.ingredient_id))];
+  const { data: ingRows } = await supabase
+    .from("ingredients")
+    .select("*")
+    .eq("restaurant_id", order.restaurant_id)
+    .in("id", ingIds);
+  const byId = new Map((ingRows ?? []).map((i) => [i.id as string, i as CostIngredient]));
+
+  const consumption = Object.fromEntries(
+    orderConsumption(lines, recipes, comboItems ?? [], byId)
+  ) as Record<string, number>;
 
   const movements = Object.entries(consumption).map(([ingredient_id, qty]) => ({
     restaurant_id: order.restaurant_id,
@@ -83,9 +101,11 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (ing) {
+      // Sin recortar a 0: un stock negativo indica que se vendió sin existencias
+      // registradas y debe aparecer en el conteo físico para que todo cuadre.
       await supabase
         .from("ingredients")
-        .update({ stock: Math.max(0, Number(ing.stock) - qty) })
+        .update({ stock: Math.round((Number(ing.stock) - qty) * 1000) / 1000 })
         .eq("id", ingredient_id)
         .eq("restaurant_id", order.restaurant_id);
     }

@@ -14,7 +14,7 @@
 //
 // Si necesitas modo offline en el futuro, mejor agregar una página
 // /offline.html dedicada (estática) en vez de cachear /.
-const CACHE_NAME = "aurafood-v3";
+const CACHE_NAME = "aurafood-v4";
 const STATIC_SHELL = ["/manifest.json", "/icon-192.svg", "/icon-512.svg"];
 
 self.addEventListener("install", (event) => {

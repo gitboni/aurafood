@@ -104,6 +104,7 @@ export function scopeFor(ctx: AuthCtx, table: string, op: Op): Scope {
   // Usuario autenticado de un restaurante
   if (op !== "select") {
     if (table === "audit_log" && op !== "insert") return DENY("audit_log es de solo lectura");
+    if (table === "day_closures" && op !== "insert") return DENY("Un cierre del día no se puede modificar");
     if (ADMIN_WRITE_TABLES.has(table) && role !== "admin") return DENY("Solo un administrador puede modificar esto");
   }
   return { filters: [eq("restaurant_id", tenant)] };

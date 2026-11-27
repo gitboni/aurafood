@@ -35,6 +35,25 @@ export type OrderStatus = "pending" | "preparing" | "ready" | "delivered" | "can
 export type OrderSource = "pos" | "qr";
 
 export type PaymentMethod = "cash" | "card" | "transfer" | "mixed";
+export type PaymentTender = Exclude<PaymentMethod, "mixed">;
+
+/** Cobro individual cuando una cuenta se reparte entre varias personas. */
+export type PersonPayment = {
+  person: number;
+  method: PaymentTender;
+  amount: number;
+};
+
+/** Desglose de un pago mixto (dividido entre varios métodos). */
+export type PaymentDetails = {
+  cash: number;
+  card: number;
+  transfer: number;
+  /** Cambio devuelto (solo sale del efectivo) */
+  change: number;
+  /** Cobros individuales que componen una cuenta dividida. */
+  people?: PersonPayment[];
+};
 
 export type Order = {
   id: string;
@@ -49,6 +68,7 @@ export type Order = {
   discount_amount: number;
   tip: number;
   payment_method: PaymentMethod;
+  payment_details?: PaymentDetails | null;
   order_type: OrderType;
   notes: string | null;
   cancel_reason: string | null;
@@ -279,6 +299,19 @@ export type Shift = {
   total_cancelled: number;
   notes: string | null;
   status: "open" | "closed";
+  /** Conteo del cierre: denominación → piezas */
+  closing_breakdown?: Record<string, number> | null;
+  closed_by_name?: string | null;
+};
+
+export type DayClosure = {
+  id: string;
+  business_date: string;   // YYYY-MM-DD
+  report: unknown;          // foto del reporte Z (DayReport)
+  notes: string | null;
+  closed_by: string | null;
+  closed_by_name: string | null;
+  created_at: string;
 };
 
 // ── Modifiers ───────────────────────────────────────────────
@@ -335,7 +368,25 @@ export type Ingredient = {
   unit: string;           // g, kg, mL, L, pza, porción…
   stock: number;          // current stock in `unit`
   min_stock: number;      // low-stock alert threshold
-  cost_per_unit: number;  // cost per 1 `unit`
+  cost_per_unit: number;  // cost per 1 `unit` (costo promedio ponderado)
+  /** % aprovechable tras limpiar/cocinar (100 = sin merma) */
+  yield_pct?: number | null;
+  /** Unidad en que se compra (saco, caja, galón…) */
+  purchase_unit?: string | null;
+  /** Cuántas `unit` trae una unidad de compra (1 saco = 25000 g) */
+  purchase_factor?: number | null;
+  /** Es una preparación propia (salsa, masa…) con sub-receta */
+  is_prep?: boolean | null;
+  /** Cuánto rinde un lote de la preparación, en `unit` */
+  batch_yield?: number | null;
+  created_at: string;
+};
+
+export type PrepComponent = {
+  id: string;
+  prep_id: string;
+  component_id: string;
+  quantity: number;       // cantidad neta por lote
   created_at: string;
 };
 

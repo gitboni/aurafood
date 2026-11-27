@@ -60,6 +60,36 @@ Borra la base (no las imágenes). En el siguiente arranque se crea una nueva, co
 
 El modo SQLite **no sirve en Vercel** (disco de solo lectura y varias instancias). Para la nube, usa Supabase.
 
+En modo Supabase, ejecuta además una vez en el SQL Editor:
+
+- `supabase-pos-payments.sql`: pagos mixtos y ranking de más vendidos del POS.
+- `supabase-production.sql`: rendimientos, unidades de compra y preparaciones (página Producción).
+- `supabase-cash.sql`: conteo por billetes en el corte y cierre del día.
+- `supabase-cashier-pins.sql`: códigos de cajero (requiere `pgcrypto`, activa por defecto en Supabase).
+
+## Caja: turnos, corte y cierre del día
+
+0. **Código de cajero:** en Panel → Usuarios se asigna a cada persona un código de 4 a 6 dígitos (único, guardado cifrado). En el POS, la caja pregunta "¿Quién está en la caja?", muestra "Caja de: Nombre" y trabaja con el turno de esa persona aunque el equipo use otra sesión. **Cambiar** bloquea la caja y pide otro código; se bloquea sola tras 15 minutos sin uso. Mientras no haya códigos asignados, se puede continuar con el usuario de la sesión.
+1. **Abrir turno:** al entrar al POS, cada cajero abre su caja con el fondo inicial. Sin turno no se puede vender.
+2. **Durante el turno:** botón **Caja** en el POS → entradas y salidas de efectivo (con motivo). Las ventas y los cobros de pedidos QR quedan en el turno de quien cobra.
+3. **Corte de caja:** Caja → Cerrar turno. Se cuenta por billetes y monedas (o el total), se muestra el esperado y la diferencia; un sobrante o faltante exige explicarlo. Se imprime el corte con espacio para firmas.
+4. **Supervisión:** Panel → Corte de caja muestra las cajas abiertas de todos los cajeros (un supervisor puede hacer el corte) y el historial con reimpresión.
+5. **Reporte de cajeros:** Panel → Reporte de cajeros. Por rango de fechas (hoy, ayer, 7 días, mes o personalizado): turnos, órdenes, ventas por forma de pago, descuentos, reembolsos, anuladas, ticket medio y diferencias de caja de cada cajero, con la fila consolidada; se despliega cada cajero para ver y reimprimir sus cortes; exporta CSV.
+6. **Cierre del día (reporte Z):** lista los días con ventas pendientes de cerrar (también días anteriores) y el historial de cierres. Panel → Cierre del día. Consolida ventas por forma de pago, ITBIS, descuentos, propinas, reembolsos, anulaciones, cortes por cajero, NCF emitidos y productos más vendidos. No deja cerrar con cajas abiertas, avisa de ventas fuera de turno y de pedidos QR sin cobrar, y guarda una foto que no se puede modificar.
+
+En modo SQLite estas columnas y tablas se crean solas al arrancar.
+
+## Producción e inventario
+
+- **Rendimiento %** por insumo: las recetas guardan la cantidad neta y el sistema descuenta y cuesta la bruta (con merma).
+- **Unidad de compra** (saco, caja…) con su factor: se compra en sacos y se descuenta en gramos.
+- **Costo promedio ponderado** en cada compra.
+- **Preparaciones** (salsas, masas…): sub-receta por lote; producir descuenta los componentes y suma la preparación al stock.
+- **Conteo físico**: stock teórico vs real, diferencia en unidades y en dinero, y ajuste registrado en Movimientos.
+- Los **combos** descuentan la receta de cada producto incluido.
+
+Los cálculos están en `src/lib/production.ts` y se prueban con `npm test`.
+
 ## Cómo funciona el modo local
 
 El código de la app no cambia: sigue llamando a `supabase.from(...)`, `supabase.auth...`, `supabase.channel(...)` y `supabase.storage...`. En modo SQLite, `src/lib/supabase/*` devuelve un cliente compatible:
