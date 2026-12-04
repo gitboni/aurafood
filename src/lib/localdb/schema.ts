@@ -33,6 +33,13 @@ export const COLUMN_MIGRATIONS: { table: string; column: string; ddl: string }[]
   { table: "ingredients", column: "purchase_factor", ddl: "REAL DEFAULT 1" },
   { table: "ingredients", column: "is_prep", ddl: "BOOLEAN DEFAULT 0" },
   { table: "ingredients", column: "batch_yield", ddl: "REAL" },
+  // Cobro separado del estado de cocina: paid_at = cuándo se cobró;
+  // invoice_order_id = orden que lleva la factura cuando se cobra una mesa junta
+  { table: "orders", column: "paid_at", ddl: "TEXT" },
+  { table: "orders", column: "invoice_order_id", ddl: "TEXT" },
+  // QR por mesa con código propio (no adivinable) y opción de exigirlo
+  { table: "floor_tables", column: "qr_token", ddl: "TEXT" },
+  { table: "settings", column: "qr_require_table", ddl: "BOOLEAN DEFAULT 0" },
 ];
 
 export const SCHEMA_SQL = `
@@ -317,6 +324,62 @@ CREATE TABLE IF NOT EXISTS staff_pins (
   updated_at    TEXT DEFAULT ${NOW}
 );
 
+-- Llamadas desde la mesa (menú QR): llamar al mesero o pedir la cuenta
+CREATE TABLE IF NOT EXISTS service_calls (
+  id               TEXT PRIMARY KEY,
+  ${TENANT},
+  table_label      TEXT NOT NULL,
+  kind             TEXT NOT NULL DEFAULT 'waiter',
+  order_id         TEXT REFERENCES orders(id) ON DELETE SET NULL,
+  status           TEXT NOT NULL DEFAULT 'open',
+  created_at       TEXT DEFAULT ${NOW},
+  attended_at      TEXT,
+  attended_by_name TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_service_calls_open ON service_calls (restaurant_id, status);
+
+-- Impresoras térmicas de red (ESC/POS por TCP, puerto 9100)
+CREATE TABLE IF NOT EXISTS printers (
+  id            TEXT PRIMARY KEY,
+  ${TENANT},
+  name          TEXT NOT NULL,
+  host          TEXT NOT NULL,
+  port          INTEGER NOT NULL DEFAULT 9100,
+  paper_width   INTEGER NOT NULL DEFAULT 80,
+  prints_receipts BOOLEAN DEFAULT 0,
+  prints_kitchen  BOOLEAN DEFAULT 1,
+  category_ids  JSON,
+  open_drawer   BOOLEAN DEFAULT 0,
+  beep          BOOLEAN DEFAULT 0,
+  active        BOOLEAN DEFAULT 1,
+  created_at    TEXT DEFAULT ${NOW}
+);
+
+-- Cola de impresión: cada comanda/factura queda registrada y se reintenta si falla
+CREATE TABLE IF NOT EXISTS print_jobs (
+  id           TEXT PRIMARY KEY,
+  ${TENANT},
+  printer_id   TEXT REFERENCES printers(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL,
+  order_id     TEXT REFERENCES orders(id) ON DELETE SET NULL,
+  label        TEXT,
+  payload      TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'queued',
+  attempts     INTEGER NOT NULL DEFAULT 0,
+  last_error   TEXT,
+  created_at   TEXT DEFAULT ${NOW},
+  printed_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_print_jobs_status ON print_jobs (restaurant_id, status);
+CREATE INDEX IF NOT EXISTS idx_print_jobs_order ON print_jobs (order_id, kind);
+
+-- PIN del gerente (cifrado), uno por restaurante. Tabla privada: solo por RPC.
+CREATE TABLE IF NOT EXISTS manager_pins (
+  restaurant_id TEXT PRIMARY KEY REFERENCES restaurants(id) ON DELETE CASCADE,
+  pin_hash      TEXT NOT NULL,
+  updated_at    TEXT DEFAULT ${NOW}
+);
+
 -- Cierre del día (reporte Z): foto inmutable de los totales
 CREATE TABLE IF NOT EXISTS day_closures (
   id             TEXT PRIMARY KEY,
@@ -479,6 +542,7 @@ export const TENANT_TABLES = new Set([
   "floor_tables", "locations", "modifier_groups", "modifiers",
   "product_modifier_groups", "combos", "combo_items", "shifts",
   "cash_movements", "audit_log", "ncf_sequences", "prep_components", "day_closures",
+  "service_calls", "printers", "print_jobs",
 ]);
 
 /** Catálogo: lectura pública (menú QR), escritura solo admin. */
@@ -490,10 +554,11 @@ export const CATALOG_TABLES = new Set([
 /** Tablas de admin (escritura solo rol admin, lectura del tenant). */
 export const ADMIN_WRITE_TABLES = new Set([
   ...CATALOG_TABLES, "ncf_sequences", "locations", "floor_tables", "prep_components", "day_closures",
+  "printers",
 ]);
 
 /** Tablas internas: nunca accesibles por la API genérica. */
-export const PRIVATE_TABLES = new Set(["users", "sessions", "_meta", "staff_pins"]);
+export const PRIVATE_TABLES = new Set(["users", "sessions", "_meta", "staff_pins", "manager_pins"]);
 
 /** Tablas cuyos cambios se registran en audit_log (como en Postgres). */
 export const AUDITED: Record<string, ("insert" | "update" | "delete")[]> = {

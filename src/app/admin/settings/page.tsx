@@ -47,6 +47,32 @@ export default function SettingsPage() {
     setLoading(false);
   }
 
+  const [pinConfigured, setPinConfigured] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [savingPin, setSavingPin] = useState(false);
+
+  async function loadPinStatus() {
+    if (!tenantId) return;
+    const { data } = await supabase.rpc("manager_pin_status", { p_restaurant_id: tenantId });
+    setPinConfigured(data === true);
+  }
+
+  async function saveManagerPin(pin: string | null) {
+    if (!tenantId) return;
+    setSavingPin(true);
+    const { error } = await supabase.rpc("set_manager_pin", { p_restaurant_id: tenantId, p_pin: pin });
+    setSavingPin(false);
+    if (error) { toast.error(error.message || "No se pudo guardar el PIN"); return; }
+    setNewPin("");
+    setPinConfigured(pin !== null);
+    toast.success(pin ? "PIN del gerente guardado" : "PIN del gerente quitado");
+  }
+
+  useEffect(() => {
+    if (tenantId) loadPinStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId]);
+
   useEffect(() => {
     if (tenantId) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,9 +129,9 @@ export default function SettingsPage() {
       enable_online_payment: settings.enable_online_payment,
       enable_qr_tip: settings.enable_qr_tip,
       enable_qr_ordering: settings.enable_qr_ordering,
+      qr_require_table: !!settings.qr_require_table,
       loyalty_enabled: settings.loyalty_enabled,
       loyalty_points_per_currency: settings.loyalty_points_per_currency,
-      manager_pin: settings.manager_pin,
       rnc: settings.rnc,
       razon_social: settings.razon_social,
       ncf_default_type: settings.ncf_default_type,
@@ -325,6 +351,12 @@ export default function SettingsPage() {
               onChange={(v) => set("enable_qr_ordering", v)}
             />
             <Toggle
+              label="Exigir el QR de la mesa"
+              desc="Solo se puede pedir y llamar al mesero escaneando el QR propio de cada mesa (Panel → Mesas). Evita pedidos falsos a otras mesas o desde fuera del local."
+              checked={!!settings.qr_require_table}
+              onChange={(v) => set("qr_require_table", v)}
+            />
+            <Toggle
               label="Propina en el QR"
               desc="Muestra opciones de propina al cliente al hacer su pedido."
               checked={settings.enable_qr_tip}
@@ -367,19 +399,35 @@ export default function SettingsPage() {
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">
               El PIN se pedirá para acciones sensibles: cancelar órdenes, reembolsos y marcar productos como agotados.
-              Déjalo vacío para desactivar.
+              Se guarda cifrado y nadie puede verlo; si se olvida, se asigna uno nuevo.
             </p>
-            <div>
-              <Label>PIN (4 a 6 dígitos)</Label>
-              <Input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                placeholder="••••"
-                value={settings.manager_pin ?? ""}
-                onChange={(e) => set("manager_pin", e.target.value.replace(/\D/g, "") || null)}
-                className="mt-1 w-32 text-center text-lg tracking-[0.4em] font-bold"
-              />
+            <p className="text-sm">
+              Estado:{" "}
+              {pinConfigured
+                ? <span className="font-medium text-success">PIN configurado</span>
+                : <span className="font-medium text-warning-foreground dark:text-warning">sin PIN (las acciones se permiten sin pedirlo)</span>}
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <Label>{pinConfigured ? "Nuevo PIN" : "PIN"} (4 a 6 dígitos)</Label>
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="••••"
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+                  className="mt-1 w-32 text-center text-lg tracking-[0.4em] font-bold"
+                />
+              </div>
+              <Button variant="outline" onClick={() => saveManagerPin(newPin)} disabled={savingPin || !/^\d{4,6}$/.test(newPin)}>
+                {pinConfigured ? "Cambiar PIN" : "Guardar PIN"}
+              </Button>
+              {pinConfigured && (
+                <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => saveManagerPin(null)} disabled={savingPin}>
+                  Quitar PIN
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>

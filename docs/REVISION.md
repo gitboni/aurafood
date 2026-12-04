@@ -19,7 +19,7 @@ Revisión hecha al traer el repo `gitboni/aurafood` (rama `main`, commit `cf00b9
 Solo se puede comprobar viendo la base de Supabase real de AuraFood, que no está en la cuenta con la que se hizo esta revisión. Lo que sigue se deduce de los `.sql` del repo:
 
 1. **El menú público podría leer órdenes de todos los restaurantes.** `supabase-saas-patch2.sql` deja que un anónimo lea cualquier orden con `source = 'qr'`, sin filtrar por restaurante, incluidos nombre y teléfono del cliente. Hay que añadir el filtro por `restaurant_id`.
-2. **El PIN de gerente viaja al navegador.** `getSettings()` (`src/lib/settings.ts`) hace `select("*")` desde el menú público, y `manager_pin` está en texto plano. Conviene excluir la columna en las consultas públicas y guardarla con hash.
+2. ~~**El PIN de gerente viaja al navegador.**~~ Resuelto: tabla privada `manager_pins` con hash y RPC `verify_manager_pin` (`supabase-manager-pin.sql`).
 3. **Clientes con teléfono único global.** `customers.phone` es `UNIQUE` en toda la tabla, así que un mismo teléfono no puede ser cliente de dos restaurantes, y el `upsert` del POS falla en el segundo. Debería ser `UNIQUE (restaurant_id, phone)`.
 4. **`settings.id` sigue siendo `int DEFAULT 1` y clave primaria.** Si nadie lo cambió a mano, el segundo restaurante que se registre no puede crear sus ajustes (`signup/actions.ts` ignora ese error).
 5. **Las políticas `*_read` dependen de `current_restaurant_id()`, que para un anónimo devuelve NULL.** Según los `.sql`, el menú QR anónimo no vería productos. Si en producción sí funciona, las políticas reales difieren del repo: hay que exportarlas.
@@ -27,9 +27,10 @@ Solo se puede comprobar viendo la base de Supabase real de AuraFood, que no est�
 ## Pendiente (no tocado)
 
 - **Esquema incompleto en el repo.** No hay SQL para `orders`, `order_items`, `products`, `categories`, `floor_tables`, `cash_movements`, `ncf_sequences` ni para la función `assign_ncf`. Con el repo solo no se puede recrear la base de Supabase. Hay que exportar el esquema real (`supabase db dump`). La versión local reconstruida está en `src/lib/localdb/schema.ts`.
-- **Contraseñas temporales con `Math.random()`** en `super-admin/users/actions.ts` y `super-admin/restaurants/actions.ts`. Deben usar `crypto.randomBytes`.
-- **El menú QR confía en el total que envía el cliente.** Se puede crear una orden con precios alterados. La caja ve el detalle, pero el total debería recalcularse en el servidor.
-- **Exportación de reportes** (`api/reports/export`): el día por defecto se calcula en UTC y luego se le aplican horas locales. A partir de las 20:00 (UTC-4) "hoy" se desplaza.
+- ~~**Contraseñas temporales con `Math.random()`.**~~ Resuelto: `randomPassword()` con `crypto.randomBytes`.
+- ~~**El menú QR confía en el total que envía el cliente.**~~ Resuelto: `/api/orders/qr` calcula precios, modificadores y propina en el servidor (`src/lib/qr-order.ts`); el pago online lee la orden guardada; los anónimos ya no insertan órdenes directamente (`supabase-qr-orders.sql`).
+- ~~**Exportación de reportes en UTC.**~~ Resuelto: días y horas en la zona del restaurante (`src/lib/tz.ts`); CSV con comillas escapadas, sin fórmulas y con BOM para Excel.
+- **Moneda de MercadoPago** fija en `MXN` en `api/payments`. Revisar según el país de la cuenta.
 - **`public/demo-images/papas.jpg` no es una imagen** (es un HTML guardado con extensión .jpg). Los datos demo locales ya no la usan.
 - **La gestión NCF solo existe en `/admin/ncf`.** No hay `/r/<slug>/admin/ncf` como en el resto del panel.
 - **45 errores de lint previos**, casi todos de las reglas nuevas de React (`set-state-in-effect`, dependencias de hooks). No impiden compilar.

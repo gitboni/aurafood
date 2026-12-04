@@ -30,6 +30,7 @@ import {
   List,
   Star,
   Users,
+  Printer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,11 +41,15 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Receipt, type PaymentMethod } from "@/components/receipt";
 import { buildKitchenTicket, autoPrintEscPos } from "@/lib/escpos";
-import { BillingModal } from "@/components/billing-modal";
+import { BillingModal, type NCFCheckoutData } from "@/components/billing-modal";
+import { invoiceGroup, isPaid, isPendingCharge, statusAfterCharge } from "@/lib/order-payment";
+import { printKitchenOrder, printReceiptOrders } from "@/lib/print/client";
+import { mesaLabel } from "@/lib/table-label";
 import { LowStockAlert } from "@/components/low-stock-alert";
 import { ModifierPicker } from "@/components/modifier-picker";
 import { ManagerPinDialog } from "@/components/manager-pin-dialog";
 import { useCartStore, lineKeyOf, lineUnitPrice } from "@/lib/store";
+import { COMBO_CATEGORY, comboAsProduct, comboContents, type ComboFull } from "@/lib/combos";
 import { queueOrder, flushQueue, queuedCount, onQueueChange } from "@/lib/offline-queue";
 import { WifiOff, CloudUpload } from "lucide-react";
 import { toast } from "sonner";
@@ -62,6 +67,8 @@ const QR_STATUS: Record<string, { label: string; color: string; icon: React.Elem
 };
 
 const QR_FILTER_OPTS = [
+  { value: "unpaid", label: "Por cobrar" },
+  { value: "paid", label: "Cobradas" },
   { value: "all", label: "Todas" },
   { value: "pending", label: "Pendientes" },
   { value: "preparing", label: "Preparando" },
@@ -93,6 +100,7 @@ export default function POSPage() {
   // ── Sell tab state ─────────────────────────────────────────
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [combos, setCombos] = useState<ComboFull[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -138,6 +146,7 @@ export default function POSPage() {
   const [pendingSync, setPendingSync] = useState(0);
   const [taxCfg, setTaxCfg] = useState({ enabled: false, rate: 0, inclusive: true });
   const [autoPrintKitchen, setAutoPrintKitchen] = useState(false);
+  const [netPrinters, setNetPrinters] = useState({ kitchen: false, receipt: false });
   const [loyaltyCfg, setLoyaltyCfg] = useState({ enabled: false, pointsPerCurrency: 1 });
   const [orderType, setOrderType] = useState<"dine_in" | "takeout" | "delivery">("dine_in");
   const [ncfType, setNcfType] = useState<NCFType>("B02");
@@ -150,9 +159,10 @@ export default function POSPage() {
   const [activeTab, setActiveTab] = useState<Tab>("sell");
   const [qrOrders, setQrOrders] = useState<Order[]>([]);
   const [qrLoading, setQrLoading] = useState(false);
-  const [qrFilter, setQrFilter] = useState("all");
+  const [qrFilter, setQrFilter] = useState("unpaid");
   // billingOrders: [] = no billing open, [order] = single, [o1,o2…] = mesa completa
   const [billingOrders, setBillingOrders] = useState<Order[]>([]);
+  const [reprintOnly, setReprintOnly] = useState(false);
   const [billingReceipt, setBillingReceipt] = useState<{
     paymentMethod: PaymentMethod;
     amountPaid?: number;
@@ -187,9 +197,10 @@ export default function POSPage() {
     if (!tenantId) return;
     async function load() {
       try {
-        const [catRes, prodRes] = await Promise.all([
+        const [catRes, prodRes, comboRes] = await Promise.all([
           supabase.from("categories").select("*").eq("restaurant_id", tenantId).eq("active", true).order("sort_order"),
           supabase.from("products").select("*").eq("restaurant_id", tenantId).eq("available", true).order("sort_order"),
+          supabase.from("combos").select("*, combo_items(*)").eq("restaurant_id", tenantId).eq("available", true).order("sort_order"),
         ]);
         if (catRes.error) throw catRes.error;
         if (prodRes.error) throw prodRes.error;
@@ -198,6 +209,8 @@ export default function POSPage() {
           if (catRes.data.length > 0) setActiveCategory(catRes.data[0].id);
         }
         if (prodRes.data) setProducts(prodRes.data);
+        // La tabla de combos puede no existir en bases antiguas: se ignora el error
+        if (comboRes.data) setCombos(comboRes.data as ComboFull[]);
       } catch {
         setErrorProducts(true);
       } finally {
@@ -402,6 +415,13 @@ export default function POSPage() {
       }
     }
     loadTaxCfg();
+    // Impresoras de red: si hay, el servidor imprime comanda y factura
+    // (y la impresión USB antigua del navegador queda desactivada)
+    supabase.from("printers").select("prints_kitchen, prints_receipts").eq("restaurant_id", tenantId).eq("active", true)
+      .then(({ data }) => setNetPrinters({
+        kitchen: (data ?? []).some((p) => p.prints_kitchen),
+        receipt: (data ?? []).some((p) => p.prints_receipts),
+      }));
   }, [tenantId]);
 
   // ── Always-on alert for incoming QR orders (any tab) ───────
@@ -426,7 +446,7 @@ export default function POSPage() {
             osc.stop(ctx.currentTime + 0.25);
           } catch {}
           toast.info(
-            `🔔 Nueva orden QR${o.customer_table ? ` — Mesa ${o.customer_table}` : ""}`,
+            `🔔 Nueva orden QR${o.customer_table ? ` — ${mesaLabel(o.customer_table)}` : ""}`,
             { duration: 6000 }
           );
         }
@@ -471,36 +491,46 @@ export default function POSPage() {
   }, [items.length]);
 
   // ── Load QR orders when tab is active ──────────────────────
+  // Pedidos QR de hoy + los de días anteriores que siguen sin cobrar
+  // (antes solo se veían los de hoy y un pedido sin cobrar de ayer se perdía).
   async function loadQROrders() {
     if (!tenantId) return;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const { data } = await supabase
-      .from("orders")
-      .select("*, order_items(*)")
-      .eq("restaurant_id", tenantId)
-      .eq("source", "qr")
-      .gte("created_at", today.toISOString())
-      .order("created_at", { ascending: false });
-    if (data) setQrOrders(data);
+    const weekAgo = new Date(today.getTime() - 7 * 86_400_000);
+    const [{ data: todays }, { data: unpaid }] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("*, order_items(*)")
+        .eq("restaurant_id", tenantId)
+        .eq("source", "qr")
+        .gte("created_at", today.toISOString())
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("orders")
+        .select("*, order_items(*)")
+        .eq("restaurant_id", tenantId)
+        .eq("source", "qr")
+        .is("paid_at", null)
+        .is("shift_id", null)
+        .neq("status", "cancelled")
+        .gte("created_at", weekAgo.toISOString())
+        .lt("created_at", today.toISOString())
+        .order("created_at", { ascending: false }),
+    ]);
+    if (todays || unpaid) setQrOrders([...(todays ?? []), ...(unpaid ?? [])] as Order[]);
     setQrLoading(false);
   }
 
+  // Siempre activo: la pestaña muestra cuántos pedidos faltan por cobrar
   useEffect(() => {
-    if (activeTab !== "orders") {
-      if (qrChannelRef.current) {
-        supabase.removeChannel(qrChannelRef.current);
-        qrChannelRef.current = null;
-      }
-      return;
-    }
     if (!tenantId) return;
     setQrLoading(true);
     loadQROrders();
 
     const ch = supabase
-      .channel("pos-qr-orders")
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () =>
+      .channel(`pos-qr-orders-${tenantId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${tenantId}` }, () =>
         loadQROrders()
       )
       .subscribe();
@@ -510,7 +540,8 @@ export default function POSPage() {
       supabase.removeChannel(ch);
       qrChannelRef.current = null;
     };
-  }, [activeTab, tenantId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId]);
 
   // ── Sell helpers ────────────────────────────────────────────
   const subtotal = total();
@@ -544,11 +575,20 @@ export default function POSPage() {
     ? (topIds.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[])
     : products.filter((p) => p.featured).slice(0, 8);
 
+  // Combos como productos del catálogo (categoría virtual "Combos")
+  const comboProducts = combos.map(comboAsProduct);
+  const comboById = new Map(combos.map((c) => [c.id, c]));
+  const catalog = [...comboProducts, ...products];
+
   const filtered = (search
-    ? products.filter((p) => fold(p.name).includes(fold(search)))
+    ? catalog.filter((p) => fold(p.name).includes(fold(search)) || (comboById.has(p.id) && fold(comboContents(comboById.get(p.id)!)).includes(fold(search))))
     : activeCategory === TOP_CATEGORY
       ? topProducts
-      : products.filter((p) => !activeCategory || p.category_id === activeCategory));
+      : activeCategory === COMBO_CATEGORY
+        ? comboProducts
+        : activeCategory
+          ? products.filter((p) => p.category_id === activeCategory)
+          : catalog);
 
   function setSplitCount(nextCount: number) {
     const next = Math.max(1, Math.min(20, nextCount));
@@ -675,6 +715,8 @@ export default function POSPage() {
         : {}),
       order_type: orderType,
       shift_id: currentShiftId,
+      // Las órdenes del POS se cobran al crearlas
+      paid_at: new Date().toISOString(),
       notes: notes || null,
       source: "pos",
       restaurant_id: tenantId,
@@ -689,9 +731,12 @@ export default function POSPage() {
       const unit = lineUnitPrice(i);
       const modNote = (i.modifiers ?? []).map((m) => m.modifier_name).join(", ");
       const fullNote = [modNote, i.notes].filter(Boolean).join(" · ");
+      const isCombo = comboById.has(i.product.id);
       return {
         restaurant_id: tenantId,
-        product_id: i.product.id,
+        // Combo → combo_id (el inventario descuenta cada producto incluido)
+        product_id: isCombo ? null : i.product.id,
+        combo_id: isCombo ? i.product.id : null,
         product_name: i.product.name,
         quantity: i.quantity,
         unit_price: unit,
@@ -764,8 +809,14 @@ export default function POSPage() {
       setReceiptOrder(fullOrder);
       toast.success(`Orden #${order.order_number} creada`);
 
-      // Auto-print kitchen comanda if enabled
-      if (autoPrintKitchen) {
+      // Impresoras de red: comanda a cada estación y factura en caja (no bloquea la venta)
+      if (netPrinters.kitchen) printKitchenOrder(order.id);
+      if (netPrinters.receipt) {
+        printReceiptOrders([order.id], effectivePaymentMethod, effectivePaymentMethod === "cash" && amountPaid ? paid : undefined);
+      }
+
+      // Impresión USB antigua desde el navegador, solo si no hay impresoras de red
+      if (autoPrintKitchen && !netPrinters.kitchen) {
         try {
           const printed = await autoPrintEscPos(buildKitchenTicket(fullOrder));
           if (!printed) toast.info("Comanda lista — empareja la impresora en Ajustes");
@@ -800,11 +851,13 @@ export default function POSPage() {
 
   // ── QR orders helpers ───────────────────────────────────────
   const filteredQR =
-    qrFilter === "all" ? qrOrders : qrOrders.filter((o) => o.status === qrFilter);
+    qrFilter === "all" ? qrOrders
+      : qrFilter === "unpaid" ? qrOrders.filter(isPendingCharge)
+        : qrFilter === "paid" ? qrOrders.filter((o) => o.status !== "cancelled" && isPaid(o))
+          : qrOrders.filter((o) => o.status === qrFilter);
 
-  const pendingCount = qrOrders.filter((o) =>
-    ["pending", "ready"].includes(o.status)
-  ).length;
+  // Para la pestaña: cuántos pedidos QR faltan por cobrar
+  const pendingCount = qrOrders.filter(isPendingCharge).length;
 
   // Group filtered orders by table (null table → own bucket per order id)
   const tableGroups: { key: string; label: string; orders: Order[] }[] = [];
@@ -815,7 +868,7 @@ export default function POSPage() {
       seen.add(key);
       tableGroups.push({
         key,
-        label: order.customer_table ? `Mesa ${order.customer_table}` : "Sin mesa",
+        label: order.customer_table ? mesaLabel(order.customer_table) : "Sin mesa",
         orders: filteredQR.filter(
           (o) => (o.customer_table ?? `__${o.id}`) === key
         ),
@@ -824,32 +877,142 @@ export default function POSPage() {
   }
 
   // Merge multiple orders into one virtual receipt
+  // Varias cuentas en una sola factura: suma totales, propinas y descuentos.
+  // La que lleva la factura (y el NCF) va primero.
   function mergeOrders(orders: Order[]): Order {
     if (orders.length === 1) return orders[0];
+    const head = orders.find((o) => o.ncf) ?? orders[0];
+    const sum = (k: "total" | "subtotal" | "tip" | "discount_amount") =>
+      +orders.reduce((s, o) => s + Number((o as Record<string, unknown>)[k] ?? 0), 0).toFixed(2);
     return {
-      ...orders[0],
+      ...head,
       customer_name: null,
-      total: orders.reduce((s, o) => s + Number(o.total), 0),
+      total: sum("total"),
+      subtotal: sum("subtotal"),
+      tip: sum("tip"),
+      discount_amount: sum("discount_amount"),
       notes: null,
       order_items: orders.flatMap((o) => o.order_items ?? []),
     };
   }
 
-  // Close billing receipt: mark as delivered + remove from list
+  // Cobrar pedidos QR (uno o la mesa completa) en UNA factura con UN NCF.
+  //  1. Se "reservan" solo los que siguen sin cobrar: si otra caja ya cobró
+  //     alguno, se deshace y se avisa (nunca se cobra dos veces).
+  //  2. Se pide un solo NCF y se guarda en la orden que lleva la factura;
+  //     las demás quedan enlazadas a ella (invoice_order_id).
+  async function chargeQrOrders(
+    method: PaymentMethod,
+    amount: number | undefined,
+    ncfData?: NCFCheckoutData
+  ) {
+    const targets = billingOrders.filter(isPendingCharge);
+    if (!targets.length) {
+      toast.info("Esta cuenta ya estaba cobrada");
+      setBillingOrders([]);
+      loadQROrders();
+      return;
+    }
+    if (!currentShiftId) {
+      toast.error("Abre tu turno de caja antes de cobrar");
+      return;
+    }
+    const ids = targets.map((o) => o.id);
+    const headId = ids[0];
+    const paidAt = new Date().toISOString();
+
+    const { data: claimed, error: claimErr } = await supabase
+      .from("orders")
+      .update({ paid_at: paidAt, shift_id: currentShiftId, payment_method: method })
+      .in("id", ids)
+      .is("paid_at", null)
+      .is("shift_id", null)
+      .neq("status", "cancelled")
+      .select("id");
+    if (claimErr) {
+      toast.error("No se pudo cobrar. Intenta de nuevo.");
+      return;
+    }
+    const claimedIds = (claimed ?? []).map((r) => r.id as string);
+    if (claimedIds.length !== ids.length) {
+      if (claimedIds.length) {
+        await supabase.from("orders").update({ paid_at: null, shift_id: null }).in("id", claimedIds);
+      }
+      toast.error("Otra caja ya cobró parte de esta cuenta o se canceló. Revisa la lista.");
+      setBillingOrders([]);
+      loadQROrders();
+      return;
+    }
+
+    let ncf: string | null = null;
+    if (ncfData && tenantId) {
+      try {
+        const { data, error } = await supabase.rpc("assign_ncf", { p_restaurant_id: tenantId, p_tipo: ncfData.ncfType });
+        if (error) throw error;
+        ncf = data;
+      } catch {
+        toast.warning("Sin secuencia NCF disponible — factura sin comprobante");
+      }
+    }
+    const ncfNeedsCustomer = !!ncfData && ["B01", "B14", "B15"].includes(ncfData.ncfType);
+    const headUpdate = {
+      ncf,
+      ncf_type: ncfData?.ncfType || "B02",
+      ncf_issued_at: ncf ? paidAt : null,
+      customer_rnc: ncfNeedsCustomer ? ncfData!.customerRnc || null : null,
+      customer_razon_social: ncfNeedsCustomer ? ncfData!.customerRazonSocial || null : null,
+      customer_doc_type: ncfNeedsCustomer ? ncfData!.customerDocType ?? null : null,
+    };
+    await supabase.from("orders").update(headUpdate).eq("id", headId);
+    const rest = ids.slice(1);
+    if (rest.length) {
+      await supabase.from("orders").update({ invoice_order_id: headId }).in("id", rest);
+    }
+
+    setBillingOrders(targets.map((o) => ({
+      ...o,
+      paid_at: paidAt,
+      shift_id: currentShiftId,
+      payment_method: method,
+      ...(o.id === headId ? headUpdate : { invoice_order_id: headId }),
+    } as Order)));
+    setBillingReceipt({ paymentMethod: method, amountPaid: amount });
+    if (netPrinters.receipt) printReceiptOrders(ids, method, method === "cash" ? amount : undefined);
+  }
+
+  // Abrir el cobro: solo con las cuentas que faltan por cobrar
+  function openCharge(orders: Order[]) {
+    const pending = orders.filter(isPendingCharge);
+    if (!pending.length) { toast.info("No hay nada por cobrar en esta mesa"); return; }
+    setReprintOnly(false);
+    setBillingOrders(pending);
+  }
+
+  // Reimprimir la factura de un pedido ya cobrado (con sus cuentas juntas)
+  function reprintCharge(order: Order) {
+    const group = invoiceGroup(order, qrOrders);
+    setReprintOnly(true);
+    setBillingOrders(group);
+    setBillingReceipt({
+      paymentMethod: (group.find((o) => o.ncf)?.payment_method ?? order.payment_method ?? "cash") as PaymentMethod,
+    });
+  }
+
+  // Cerrar la factura. Cobrar NO saca el pedido de cocina: solo pasa a
+  // "Entregado" si ya estaba "Listo"; lo que aún se prepara sigue en cocina.
   async function closeBillingReceipt() {
-    if (billingOrders.length > 0) {
-      const ids = billingOrders.map((o) => o.id);
-      const activeIds = billingOrders
-        .filter((o) => !["delivered", "cancelled"].includes(o.status))
-        .map((o) => o.id);
-      if (activeIds.length > 0) {
+    if (billingOrders.length > 0 && !reprintOnly) {
+      const readyIds = billingOrders.filter((o) => o.status === "ready").map((o) => o.id);
+      if (readyIds.length > 0) {
         await supabase
           .from("orders")
-          .update({ status: "delivered" })
-          .in("id", activeIds);
+          .update({ status: statusAfterCharge("ready") })
+          .in("id", readyIds)
+          .eq("status", "ready");
       }
-      setQrOrders((prev) => prev.filter((o) => !ids.includes(o.id)));
+      loadQROrders();
     }
+    setReprintOnly(false);
     setBillingOrders([]);
     setBillingReceipt(null);
   }
@@ -894,6 +1057,7 @@ export default function POSPage() {
           order={receiptOrder}
           paymentMethod={receiptPay?.method ?? (receiptOrder.payment_method as PaymentMethod)}
           amountPaid={receiptPay?.amountPaid}
+          autoPrinted={netPrinters.receipt}
           onClose={() => { setReceiptOrder(null); setReceiptPay(null); }}
         />
       )}
@@ -916,36 +1080,7 @@ export default function POSPage() {
         <BillingModal
           order={mergeOrders(billingOrders)}
           onClose={() => setBillingOrders([])}
-          onPrint={async (method, amount, ncfData) => {
-            let ncf: string | null = null;
-            if (ncfData && tenantId) {
-              try {
-                const { data, error } = await supabase.rpc("assign_ncf", {
-                  p_restaurant_id: tenantId,
-                  p_tipo: ncfData.ncfType,
-                });
-                if (error) throw error;
-                ncf = data;
-              } catch {
-                toast.warning("Sin secuencia NCF disponible");
-              }
-            }
-            const ncfNeedsCustomer = ncfData && (ncfData.ncfType === "B01" || ncfData.ncfType === "B14" || ncfData.ncfType === "B15");
-            const ncfUpdate = {
-              shift_id: currentShiftId,
-              payment_method: method,
-              ncf,
-              ncf_type: ncfData?.ncfType || "B02",
-              ncf_issued_at: ncf ? new Date().toISOString() : null,
-              customer_rnc: ncfNeedsCustomer ? ncfData.customerRnc || null : null,
-              customer_razon_social: ncfNeedsCustomer ? ncfData.customerRazonSocial || null : null,
-              customer_doc_type: ncfNeedsCustomer ? ncfData.customerDocType : null,
-            };
-            const ids = billingOrders.map((o) => o.id);
-            await supabase.from("orders").update(ncfUpdate).in("id", ids);
-            setBillingOrders((prev) => prev.map((o) => ({ ...o, ...ncfUpdate })));
-            setBillingReceipt({ paymentMethod: method, amountPaid: amount });
-          }}
+          onPrint={chargeQrOrders}
         />
       )}
 
@@ -953,8 +1088,10 @@ export default function POSPage() {
       {billingOrders.length > 0 && billingReceipt && (
         <Receipt
           order={mergeOrders(billingOrders)}
+          orderIds={billingOrders.map((o) => o.id)}
           paymentMethod={billingReceipt.paymentMethod}
           amountPaid={billingReceipt.amountPaid}
+          autoPrinted={netPrinters.receipt && !reprintOnly}
           onClose={closeBillingReceipt}
         />
       )}
@@ -1100,6 +1237,7 @@ export default function POSPage() {
                 {[
                   { id: TOP_CATEGORY, name: "Más vendidos", icon: true },
                   { id: null, name: "Todos", icon: false },
+                  ...(combos.length ? [{ id: COMBO_CATEGORY as string | null, name: "Combos", icon: false }] : []),
                   ...categories.map((c) => ({ id: c.id as string | null, name: c.name, icon: false })),
                 ].map((cat) => {
                   const active = !search && activeCategory === cat.id;
@@ -1164,8 +1302,14 @@ export default function POSPage() {
                           className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 ${inCart ? "bg-primary/5" : ""}`}
                         >
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{p.name}</span>
+                            <span className="block truncate text-sm font-medium">
+                              {comboById.has(p.id) && <span className="mr-1.5 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-success">Combo</span>}
+                              {p.name}
+                            </span>
                             {hasMods && <span className="text-[11px] text-info">con opciones</span>}
+                            {comboById.has(p.id) && (
+                              <span className="block truncate text-[11px] text-muted-foreground">{comboContents(comboById.get(p.id)!)}</span>
+                            )}
                           </span>
                           {inCart && (
                             <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
@@ -1209,7 +1353,12 @@ export default function POSPage() {
                           </div>
                         )}
 
-                        {/* Top-left: 86 (out of stock) */}
+                        {/* Top-left: 86 (agotado) en productos; etiqueta en combos */}
+                        {comboById.has(p.id) ? (
+                          <span className="absolute top-1.5 left-1.5 z-10 rounded-full bg-success px-2 py-0.5 text-[11px] font-semibold uppercase text-white shadow-sm">
+                            Combo
+                          </span>
+                        ) : (
                         <button
                           type="button"
                           title="Marcar agotado (86)"
@@ -1218,6 +1367,7 @@ export default function POSPage() {
                         >
                           86
                         </button>
+                        )}
 
                         {/* Top-right: modifier indicator */}
                         {hasMods && (
@@ -1237,6 +1387,11 @@ export default function POSPage() {
                       {/* Name + price */}
                       <div className="p-2.5">
                         <p className="font-medium text-sm leading-tight line-clamp-2 min-h-[2.5em]">{p.name}</p>
+                        {comboById.has(p.id) && (
+                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground" title={comboContents(comboById.get(p.id)!)}>
+                            {comboContents(comboById.get(p.id)!)}
+                          </p>
+                        )}
                         <p className="text-primary font-bold text-base mt-1">
                           ${p.price.toFixed(2)}
                         </p>
@@ -1402,7 +1557,7 @@ export default function POSPage() {
                 {/* Cliente */}
                 <PosSection
                   title="Cliente y mesa"
-                  summary={[customerName, customerTable && `Mesa ${customerTable}`, customerPhone].filter(Boolean).join(" · ") || "Opcional"}
+                  summary={[customerName, customerTable && mesaLabel(customerTable), customerPhone].filter(Boolean).join(" · ") || "Opcional"}
                 >
                   <div className="grid grid-cols-2 gap-2">
                     <Input placeholder="Nombre" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
@@ -1697,7 +1852,11 @@ export default function POSPage() {
               const count =
                 f.value === "all"
                   ? qrOrders.length
-                  : qrOrders.filter((o) => o.status === f.value).length;
+                  : f.value === "unpaid"
+                    ? qrOrders.filter(isPendingCharge).length
+                    : f.value === "paid"
+                      ? qrOrders.filter((o) => o.status !== "cancelled" && isPaid(o)).length
+                      : qrOrders.filter((o) => o.status === f.value).length;
               return (
                 <Button
                   key={f.value}
@@ -1728,11 +1887,13 @@ export default function POSPage() {
             <div className="flex-1 overflow-y-auto">
               <div className="p-4 space-y-6">
                 {tableGroups.map((group) => {
-                  const groupTotal = group.orders.reduce(
+                  // "Cobrar mesa" solo junta las cuentas que faltan por cobrar
+                  const unpaidInGroup = group.orders.filter(isPendingCharge);
+                  const groupTotal = unpaidInGroup.reduce(
                     (s, o) => s + Number(o.total),
                     0
                   );
-                  const isMulti = group.orders.length > 1;
+                  const isMulti = unpaidInGroup.length > 1;
                   return (
                     <div key={group.key}>
                       {/* Table group header */}
@@ -1741,7 +1902,7 @@ export default function POSPage() {
                           <h3 className="font-bold text-base">{group.label}</h3>
                           {isMulti && (
                             <Badge variant="outline" className="text-xs">
-                              {group.orders.length} cuentas
+                              {unpaidInGroup.length} cuentas por cobrar
                             </Badge>
                           )}
                         </div>
@@ -1751,7 +1912,7 @@ export default function POSPage() {
                               size="sm"
                               variant="outline"
                               className="border-primary/40 text-primary hover:bg-primary/10 gap-1.5 text-xs"
-                              onClick={() => setBillingOrders(group.orders)}
+                              onClick={() => openCharge(group.orders)}
                             >
                               <ReceiptText className="h-3.5 w-3.5" />
                               Cobrar Mesa — ${groupTotal.toFixed(2)}
@@ -1825,17 +1986,39 @@ export default function POSPage() {
 
                                 {/* Footer */}
                                 <div className="flex items-center justify-between px-4 py-2">
-                                  <span className="font-bold text-primary">
-                                    ${Number(order.total).toFixed(2)}
+                                  <span className="flex items-center gap-2">
+                                    <span className="font-bold text-primary">
+                                      ${Number(order.total).toFixed(2)}
+                                    </span>
+                                    {order.status !== "cancelled" && (
+                                      isPaid(order) ? (
+                                        <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">Cobrado</span>
+                                      ) : (
+                                        <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning-foreground dark:text-warning">Por cobrar</span>
+                                      )
+                                    )}
                                   </span>
-                                  <Button
-                                    size="sm"
-                                    className="bg-primary hover:bg-primary/90 text-white gap-1.5"
-                                    onClick={() => setBillingOrders([order])}
-                                  >
-                                    <ReceiptText className="h-4 w-4" />
-                                    Factura
-                                  </Button>
+                                  {order.status === "cancelled" ? null : isPaid(order) ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="gap-1.5"
+                                      onClick={() => reprintCharge(order)}
+                                      title={order.ncf ? `NCF ${order.ncf}` : "Reimprimir la factura"}
+                                    >
+                                      <Printer className="h-4 w-4" />
+                                      Reimprimir
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      className="bg-primary hover:bg-primary/90 text-white gap-1.5"
+                                      onClick={() => openCharge([order])}
+                                    >
+                                      <ReceiptText className="h-4 w-4" />
+                                      Cobrar
+                                    </Button>
+                                  )}
                                 </div>
                               </CardContent>
                             </Card>

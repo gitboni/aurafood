@@ -9,6 +9,8 @@ import { LayoutDashboard, LogOut, Maximize, Minimize } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ServiceCallsBell } from "@/components/service-calls-bell";
+import { PrintAlerts } from "@/components/print-alerts";
 import { cn } from "@/lib/utils";
 
 // ── Pantalla completa (API Fullscreen, con prefijo webkit para Safari/iPad) ──
@@ -68,6 +70,8 @@ export function OpsNav({ className, showTheme = true }: { className?: string; sh
 
   return (
     <div className={cn("flex items-center gap-1", className)}>
+      <PrintAlerts />
+      <ServiceCallsBell />
       {fs.supported && (
         <button
           type="button"

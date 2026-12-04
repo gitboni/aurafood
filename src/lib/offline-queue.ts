@@ -8,7 +8,7 @@ const EVT = "aurafood-offline-change";
 export type OfflineOrderPayload = {
   localId: string;
   order: Record<string, unknown>;
-  items: { product_id: string; product_name: string; quantity: number; unit_price: number; subtotal: number; notes: string | null }[];
+  items: { product_id: string | null; combo_id?: string | null; product_name: string; quantity: number; unit_price: number; subtotal: number; notes: string | null }[];
   consume: { product_id: string; quantity: number }[];
 };
 
@@ -74,6 +74,13 @@ export async function flushQueue(supabase: SupabaseClient): Promise<number> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ order_id: order.id, items: p.consume }),
+      }).catch(() => {});
+
+      // La comanda no salió mientras no había conexión: se imprime al sincronizar
+      fetch("/api/print", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "kitchen", order_id: order.id }),
       }).catch(() => {});
 
       synced++;

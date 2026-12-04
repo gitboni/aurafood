@@ -241,7 +241,7 @@ export default function ReportsPage() {
         <Button variant="outline" size="sm" onClick={() => {
           const { start, end } = rangeBounds();
           const tid = tenantId ? `&restaurant_id=${encodeURIComponent(tenantId)}` : "";
-          window.open(`/api/reports/export?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}&format=csv${tid}`, "_blank");
+          window.open(`/api/reports/export?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}&format=csv&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}${tid}`, "_blank");
         }}>
           📥 Exportar CSV
         </Button>
@@ -400,7 +400,7 @@ export default function ReportsPage() {
                           </TableCell>
                           <TableCell>
                             {o.customer_name || o.customer_table
-                              ? [o.customer_name, o.customer_table && `Mesa ${o.customer_table}`].filter(Boolean).join(" · ")
+                              ? [o.customer_name, o.customer_table && (/^mesa\b/i.test(o.customer_table) ? o.customer_table : `Mesa ${o.customer_table}`)].filter(Boolean).join(" · ")
                               : "—"}
                           </TableCell>
                           <TableCell>

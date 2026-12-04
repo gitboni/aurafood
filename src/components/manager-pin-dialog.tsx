@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useTenantId } from "@/lib/tenant-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Lock, X } from "lucide-react";
@@ -18,27 +19,28 @@ export function ManagerPinDialog({
 }) {
   const [pin, setPin] = useState("");
   const [checking, setChecking] = useState(false);
+  const { tenantId } = useTenantId();
 
+  // La comprobación se hace en el servidor: el PIN (cifrado) nunca llega al navegador
   async function verify() {
-    if (!pin.trim()) return;
+    if (!pin.trim() || !tenantId) return;
     setChecking(true);
-    const supabase = createClient();
-    const { data } = await supabase
-      .from("settings")
-      .select("manager_pin")
-      .eq("id", 1)
-      .maybeSingle();
+    const { data, error } = await createClient().rpc("verify_manager_pin", { p_restaurant_id: tenantId, p_pin: pin.trim() });
     setChecking(false);
-
-    // If no PIN configured, allow (so the feature is non-blocking until set up)
-    if (!data?.manager_pin) {
+    if (error) {
+      toast.error(error.message || "No se pudo verificar el PIN");
+      setPin("");
+      return;
+    }
+    const res = (Array.isArray(data) ? data[0] : data) as { configured: boolean; ok: boolean } | null;
+    // Sin PIN configurado se permite, para no bloquear hasta que el admin lo asigne
+    if (!res?.configured) {
       toast.warning("PIN no configurado — acción permitida");
       onSuccess();
       return;
     }
-    if (String(data.manager_pin).trim() === pin.trim()) {
-      onSuccess();
-    } else {
+    if (res.ok) onSuccess();
+    else {
       toast.error("PIN incorrecto");
       setPin("");
     }

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { randomPassword } from "@/lib/localdb/password";
 import { TENANT_ID_COOKIE, TENANT_SLUG_COOKIE } from "@/lib/tenant";
 
 // Verifica que el caller sea super_admin. Devuelve el user o null.
@@ -57,11 +58,8 @@ export async function inviteTenantAdmin(
     .maybeSingle();
   if (!tenant) return { ok: false, error: "Restaurante no encontrado" };
 
-  // Contraseña temporal: 12 chars alfanum + símbolo
-  const tempPassword =
-    Math.random().toString(36).slice(2, 10) +
-    Math.random().toString(36).slice(2, 6).toUpperCase() +
-    "!";
+  // Contraseña temporal con generador criptográfico (antes Math.random, predecible)
+  const tempPassword = randomPassword(14) + "!";
 
   // Crear usuario con email ya confirmado
   const { data: created, error: createErr } = await admin.auth.admin.createUser({

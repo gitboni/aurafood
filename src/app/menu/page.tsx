@@ -4,30 +4,12 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Category, Product, ModifierGroup, SelectedModifier, Combo, ComboItem } from "@/lib/types";
-
-type ComboFull = Combo & { combo_items: ComboItem[] };
-
-// Un combo se mete al carrito como un "producto sintético" (su id
-// es el id real del combo). placeOrder detecta esos ids y los guarda
-// como combo_id en order_items (ver patch6).
-function comboAsProduct(c: ComboFull): Product {
-  return {
-    id: c.id,
-    category_id: "",
-    name: c.name,
-    description: c.description ?? null,
-    price: Number(c.price),
-    cost: 0,
-    image_url: c.image_url ?? null,
-    available: true,
-    featured: !!c.featured,
-    sort_order: c.sort_order ?? 0,
-    stock: null,
-    track_stock: false,
-    created_at: c.created_at ?? new Date().toISOString(),
-  };
-}
+import { Category, Product, ModifierGroup, SelectedModifier } from "@/lib/types";
+import { comboAsProduct, type ComboFull } from "@/lib/combos";
+import { getMyCustomer, getMyOrders, saveMyCustomer, saveMyOrder, type MyOrder } from "@/lib/my-orders";
+import { MyOrdersSheet } from "@/components/my-orders-sheet";
+import { TableService } from "@/components/table-service";
+import { mesaLabel } from "@/lib/table-label";
 import {
   Search,
   ShoppingCart,
@@ -41,6 +23,7 @@ import {
   Check,
   ZoomIn,
   Star,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -103,6 +86,11 @@ export default function MenuPage() {
   const [lang, setLang] = useState<"es" | "en">("es");
   // Combos visibles al cliente
   const [combos, setCombos] = useState<ComboFull[]>([]);
+  const [myOrdersOpen, setMyOrdersOpen] = useState(false);
+  const [myOrdersCount, setMyOrdersCount] = useState(0);
+  // Mesa por código de QR: si hay código válido, la mesa no se puede cambiar
+  const [tableToken, setTableToken] = useState<string | null>(null);
+  const [tableRequired, setTableRequired] = useState(false);
 
   const { items, addItem, removeItem, updateQuantity, clearCart, total, count } =
     useCartStore();
@@ -133,34 +121,36 @@ export default function MenuPage() {
       const tid = tenant.id;
       setTenantId(tid);
 
+      // Datos guardados en este teléfono: nombre, teléfono y mesa de la ronda anterior
+      const saved = getMyCustomer(tid);
+      setCustomerName((v) => v || saved.name);
+      setCustomerPhone((v) => v || saved.phone);
+      setMyOrdersCount(getMyOrders(tid).length);
+
+      // Mesa por el código del QR (?t=...). Si no viene en el enlace, vale el
+      // de la ronda anterior durante 3 horas (el cliente sigue en su mesa).
+      const urlToken = new URLSearchParams(window.location.search).get("t");
+      const recentToken = saved.token && saved.token_at && Date.now() - saved.token_at < 3 * 3600_000 ? saved.token : null;
+      const token = urlToken || recentToken;
+      try {
+        const res = await fetch(`/api/menu/table?r=${encodeURIComponent(tid)}${token ? `&t=${encodeURIComponent(token)}` : ""}`);
+        const info = (await res.json()) as { table: string | null; required?: boolean; invalid?: boolean };
+        setTableRequired(!!info.required);
+        if (info.table && token) {
+          setTableToken(token);
+          setCustomerTable(info.table);
+          saveMyCustomer(tid, { ...saved, table: info.table, token, token_at: Date.now() });
+        } else {
+          if (info.invalid && urlToken) toast.error("Este QR de mesa ya no es válido. Pide ayuda al personal.");
+          if (!info.required) setCustomerTable((v) => v || saved.table);
+        }
+      } catch {
+        setCustomerTable((v) => v || saved.table);
+      }
+
       // 2. Cargar categorías + productos + combos filtrados por tenant
       try {
-        const [catRes, prodRes, comboRes] = await Promise.all([
-          supabase
-            .from("categories")
-            .select("*")
-            .eq("restaurant_id", tid)
-            .eq("active", true)
-            .order("sort_order"),
-          supabase
-            .from("products")
-            .select("*")
-            .eq("restaurant_id", tid)
-            .eq("available", true)
-            .order("sort_order"),
-          supabase
-            .from("combos")
-            .select("*, combo_items(*)")
-            .eq("restaurant_id", tid)
-            .eq("available", true)
-            .order("sort_order"),
-        ]);
-        if (catRes.error) throw catRes.error;
-        if (prodRes.error) throw prodRes.error;
-        if (catRes.data) setCategories(catRes.data);
-        if (prodRes.data) setProducts(prodRes.data);
-        // combos: la tabla puede no existir en setups viejos → ignorar error
-        if (comboRes.data) setCombos(comboRes.data as ComboFull[]);
+        await loadCatalog(tid);
       } catch {
         setError(true);
       } finally {
@@ -185,6 +175,95 @@ export default function MenuPage() {
     }
     bootstrap();
   }, []);
+
+  // Catálogo del restaurante. Devuelve los ids vendibles para depurar el carrito.
+  async function loadCatalog(tid: string): Promise<Set<string>> {
+    const [catRes, prodRes, comboRes] = await Promise.all([
+      supabase.from("categories").select("*").eq("restaurant_id", tid).eq("active", true).order("sort_order"),
+      supabase.from("products").select("*").eq("restaurant_id", tid).eq("available", true).order("sort_order"),
+      supabase.from("combos").select("*, combo_items(*)").eq("restaurant_id", tid).eq("available", true).order("sort_order"),
+    ]);
+    if (catRes.error) throw catRes.error;
+    if (prodRes.error) throw prodRes.error;
+    if (catRes.data) setCategories(catRes.data);
+    if (prodRes.data) setProducts(prodRes.data);
+    // combos: la tabla puede no existir en setups viejos → ignorar error
+    if (comboRes.data) setCombos(comboRes.data as ComboFull[]);
+    return new Set([
+      ...(prodRes.data ?? []).map((p) => p.id as string),
+      ...((comboRes.data ?? []) as ComboFull[]).map((c) => c.id),
+    ]);
+  }
+
+  // Agotados en vivo: si caja o cocina cambian el catálogo, el menú se
+  // actualiza solo y saca del carrito lo que ya no se puede pedir.
+  useEffect(() => {
+    if (!tenantId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const sellable = await loadCatalog(tenantId);
+          loadModifiers(tenantId);
+          const cart = useCartStore.getState();
+          const gone = cart.items.filter((i) => !sellable.has(i.product.id));
+          for (const g of gone) cart.removeItem(lineKeyOf(g.product.id, g.modifiers));
+          if (gone.length) {
+            const names = [...new Set(gone.map((g) => g.product.name))].join(", ");
+            toast.warning(`Se agotó: ${names}. Lo quitamos de tu carrito.`, { duration: 7000 });
+          }
+        } catch { /* se reintenta en el próximo cambio */ }
+      }, 400);
+    };
+    const filter = `restaurant_id=eq.${tenantId}`;
+    const channel = supabase
+      .channel(`menu-catalog-${tenantId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "products", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "combos", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "modifiers", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "categories", filter }, refresh)
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId]);
+
+  // Repetir un pedido anterior con los precios y la disponibilidad de hoy
+  function repeatOrder(o: MyOrder) {
+    const byId = new Map<string, Product>([
+      ...products.map((p) => [p.id, p] as const),
+      ...combos.map((c) => [c.id, comboAsProduct(c)] as const),
+    ]);
+    const missing: string[] = [];
+    let added = 0;
+    for (const l of o.lines) {
+      const p = byId.get(l.id);
+      if (!p) { missing.push(l.name); continue; }
+      const allowed = new Map(
+        (modGroups[p.id] ?? []).flatMap((g) => (g.modifiers ?? []).filter((m) => m.available !== false).map((m) => [m.id, m] as const))
+      );
+      if (l.modifiers.some((m) => !allowed.has(m.modifier_id))) { missing.push(l.name); continue; }
+      const mods = l.modifiers.map((m) => ({ ...m, price: Number(allowed.get(m.modifier_id)!.price) || 0 }));
+      const cart = useCartStore.getState();
+      cart.addItem(p, mods);
+      const key = lineKeyOf(p.id, mods);
+      const line = useCartStore.getState().items.find((i) => lineKeyOf(i.product.id, i.modifiers) === key);
+      if (line) {
+        cart.updateQuantity(key, line.quantity - 1 + l.quantity);
+        if (l.notes) cart.updateNotes(key, l.notes);
+      }
+      added += l.quantity;
+    }
+    setMyOrdersOpen(false);
+    if (missing.length) toast.warning(`No disponible ahora: ${missing.join(", ")}`, { duration: 7000 });
+    if (added) {
+      toast.success("Agregado al carrito con los precios de hoy");
+      setCartOpen(true);
+    }
+  }
 
   async function loadModifiers(tid: string) {
     const { data, error } = await supabase
@@ -244,53 +323,58 @@ export default function MenuPage() {
     }
     setPlacing(true);
     try {
-      const { data: order, error: orderError } = await supabase
-        .from("orders")
-        .insert({
+      // El servidor calcula precios, modificadores y propina con los datos de la base;
+      // aquí solo se envía qué se pidió.
+      const res = await fetch("/api/orders/qr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           restaurant_id: tenantId,
           customer_name: customerName || null,
-          customer_phone: customerPhone.replace(/\D/g, "") || null,
+          customer_phone: customerPhone || null,
           customer_table: customerTable || null,
-          status: "pending",
-          subtotal: cartSubtotal,
-          tip: tipValue,
-          total: cartTotal,
+          table_token: tableToken,
           notes: notes || null,
-          source: "qr",
-        })
-        .select()
-        .single();
-
-      if (orderError || !order) throw orderError ?? new Error();
-
-      const orderItems = items.map((i) => {
-        const unit = lineUnitPrice(i);
-        const modNote = (i.modifiers ?? []).map((m) => m.modifier_name).join(", ");
-        const fullNote = [modNote, i.notes].filter(Boolean).join(" · ");
-        const isCombo = comboIds.has(i.product.id);
-        return {
-          restaurant_id: tenantId,
-          order_id: order.id,
-          // Combo → combo_id (product_id null); producto normal → product_id
-          product_id: isCombo ? null : i.product.id,
-          combo_id: isCombo ? i.product.id : null,
-          product_name: i.product.name,
-          quantity: i.quantity,
-          unit_price: unit,
-          subtotal: unit * i.quantity,
-          notes: fullNote || null,
-        };
+          tip_pct: tipPct,
+          items: items.map((i) => ({
+            id: i.product.id,
+            kind: comboIds.has(i.product.id) ? "combo" : "product",
+            quantity: i.quantity,
+            modifier_ids: (i.modifiers ?? []).map((m) => m.modifier_id),
+            notes: i.notes || null,
+          })),
+        }),
       });
-
-      const { error: itemsError } = await supabase.from("order_items").insert(orderItems);
-      if (itemsError) throw itemsError;
-
-      const savedItems = [...items];
+      const payload = (await res.json().catch(() => ({}))) as {
+        order?: { id: string; order_number: number; total: number };
+        error?: string;
+      };
+      const order = payload.order;
+      if (!res.ok || !order) throw new Error(payload.error ?? "Error del servidor");
+      if (Math.abs(Number(order.total) - cartTotal) > 0.009) {
+        toast.info(`Total actualizado con los precios del menú: $${Number(order.total).toFixed(2)}`);
+      }
+      // Este teléfono recuerda el pedido (para verlo y repetirlo) y los datos
+      // del cliente, para no escribirlos otra vez en la siguiente ronda.
+      saveMyOrder(tenantId, {
+        id: order.id,
+        order_number: order.order_number,
+        total: Number(order.total),
+        created_at: new Date().toISOString(),
+        table: customerTable || null,
+        lines: items.map((i) => ({
+          id: i.product.id,
+          kind: comboIds.has(i.product.id) ? "combo" : "product",
+          name: i.product.name,
+          quantity: i.quantity,
+          modifiers: i.modifiers ?? [],
+          notes: i.notes ?? "",
+        })),
+      });
+      saveMyCustomer(tenantId, { name: customerName, phone: customerPhone, table: customerTable, token: tableToken ?? undefined, token_at: tableToken ? Date.now() : undefined });
+      setMyOrdersCount(getMyOrders(tenantId).length);
       clearCart();
       setCartOpen(false);
-      setCustomerName("");
-      setCustomerPhone("");
-      setCustomerTable("");
       setNotes("");
       setTipPct(0);
 
@@ -298,25 +382,15 @@ export default function MenuPage() {
       fetch("/api/inventory/consume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          order_id: order.id,
-          items: savedItems.map((i) => ({ product_id: i.product.id, quantity: i.quantity })),
-        }),
+        body: JSON.stringify({ order_id: order.id }),
       }).catch(() => {});
 
       if (payOnline) {
+        // El servidor lee las líneas y precios de la orden guardada
         const res = await fetch("/api/payments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            items: savedItems.map((i) => ({
-              name: i.product.name,
-              quantity: i.quantity,
-              price: i.product.price,
-            })),
-            orderId: order.id,
-            orderNumber: order.order_number,
-          }),
+          body: JSON.stringify({ orderId: order.id }),
         });
         const data = await res.json();
         if (data.init_point) {
@@ -413,6 +487,12 @@ export default function MenuPage() {
               </button>
             )}
             <ThemeToggle />
+            {myOrdersCount > 0 && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setMyOrdersOpen(true)} title="Mis pedidos">
+                <ClipboardList className="h-4 w-4" />
+                <span className="hidden sm:inline">Mis pedidos</span>
+              </Button>
+            )}
             {qrOrdering && (
               <Button
                 variant="outline"
@@ -454,6 +534,28 @@ export default function MenuPage() {
           </div>
         </div>
       </header>
+
+      {/* ── Servicio en la mesa ── */}
+      <div className="max-w-lg mx-auto w-full px-4 pt-3">
+        {customerTable ? (
+          <p className="mb-1.5 text-xs text-muted-foreground">
+<span className="font-semibold text-foreground">{mesaLabel(customerTable)}</span>
+            {tableToken && <span className="ml-1.5 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-semibold text-success">QR</span>}
+          </p>
+        ) : tableRequired ? (
+          <p className="mb-1.5 text-xs text-warning-foreground dark:text-warning">Escanea el QR de tu mesa para pedir y llamar al mesero.</p>
+        ) : null}
+        <TableService
+          restaurantId={tenantId}
+          table={customerTable}
+          tableToken={tableToken}
+          locked={!!tableToken || tableRequired}
+          onTableChange={(t) => {
+            setCustomerTable(t);
+            if (tenantId) saveMyCustomer(tenantId, { ...getMyCustomer(tenantId), name: customerName, phone: customerPhone, table: t });
+          }}
+        />
+      </div>
 
       {/* ── Category nav (hidden when searching) ── */}
       {!search && categories.length > 0 && (
@@ -777,12 +879,13 @@ export default function MenuPage() {
                 />
               </div>
               <div>
-                <Label className="text-xs">Mesa (opcional)</Label>
+                <Label className="text-xs">{tableToken ? "Mesa (de tu QR)" : tableRequired ? "Mesa" : "Mesa (opcional)"}</Label>
                 <Input
-                  placeholder="Ej: 3"
+                  placeholder={tableRequired && !tableToken ? "Escanea el QR" : "Ej: 3"}
                   value={customerTable}
                   onChange={(e) => setCustomerTable(e.target.value)}
-                  className="mt-1 h-9"
+                  readOnly={!!tableToken || tableRequired}
+                  className={`mt-1 h-9 ${tableToken ? "bg-muted font-semibold" : ""}`}
                 />
               </div>
             </div>
@@ -843,10 +946,15 @@ export default function MenuPage() {
                 <span className="text-primary">${cartTotal.toFixed(2)}</span>
               </div>
             </div>
+            {tableRequired && !tableToken && (
+              <p className="rounded-lg bg-warning/15 px-3 py-2 text-center text-sm text-warning-foreground dark:text-warning">
+                Para pedir, escanea el código QR que está en tu mesa.
+              </p>
+            )}
             <Button
               className="w-full bg-primary hover:bg-primary/90 text-white"
               size="lg"
-              disabled={placing}
+              disabled={placing || (tableRequired && !tableToken)}
               onClick={() => placeOrder(false)}
             >
               {placing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -857,7 +965,7 @@ export default function MenuPage() {
                 variant="outline"
                 className="w-full"
                 size="lg"
-                disabled={placing}
+                disabled={placing || (tableRequired && !tableToken)}
                 onClick={() => placeOrder(true)}
               >
                 <CreditCard className="h-4 w-4 mr-2" />
@@ -877,6 +985,16 @@ export default function MenuPage() {
             setPickerProduct(null);
           }}
           onClose={() => setPickerProduct(null)}
+        />
+      )}
+
+      {tenantId && (
+        <MyOrdersSheet
+          restaurantId={tenantId}
+          open={myOrdersOpen}
+          onOpenChange={setMyOrdersOpen}
+          onRepeat={repeatOrder}
+          canOrder={qrOrdering}
         />
       )}
     </main>

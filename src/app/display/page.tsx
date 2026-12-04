@@ -6,6 +6,7 @@ import { Order } from "@/lib/types";
 import { getSettings } from "@/lib/settings";
 import { ChefHat, CheckCircle2, Clock } from "lucide-react";
 import { useTenantId } from "@/lib/tenant-client";
+import { mesaLabel } from "@/lib/table-label";
 
 // Public display: pickup screen for customers. No login required.
 export default function DisplayPage() {
@@ -102,7 +103,7 @@ export default function DisplayPage() {
               <div key={o.id} className="bg-info/30 border border-info/60 rounded-2xl p-4 flex flex-col items-center">
                 <span className="text-5xl font-extrabold tabular-nums">#{o.order_number}</span>
                 {o.customer_table && (
-                  <span className="mt-1 text-info font-medium">Mesa {o.customer_table}</span>
+                  <span className="mt-1 text-info font-medium">{mesaLabel(o.customer_table)}</span>
                 )}
                 <span className="mt-2 text-xs text-info flex items-center gap-1">
                   <Clock className="h-3 w-3" /> {minsAgo(o.created_at)}
@@ -133,7 +134,7 @@ export default function DisplayPage() {
                   <span className="mt-1 text-success font-semibold truncate max-w-full">{o.customer_name}</span>
                 )}
                 {o.customer_table && (
-                  <span className="mt-0.5 text-success text-sm">Mesa {o.customer_table}</span>
+                  <span className="mt-0.5 text-success text-sm">{mesaLabel(o.customer_table)}</span>
                 )}
               </div>
             ))}

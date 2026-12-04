@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { FloorTable } from "@/lib/types";
 import {
-  Plus, Pencil, Trash2, MapPin, Eye, EyeOff, X, Users,
+  Plus, Pencil, Trash2, MapPin, Eye, EyeOff, X, Users, QrCode, Printer, RotateCcw,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -88,11 +89,40 @@ export default function TablesAdminPage() {
 
   const supabase = createClient();
   const { tenantId } = useTenantId();
+  const [qrTable, setQrTable] = useState<FloorTable | null>(null);
+  const [printAll, setPrintAll] = useState(false);
+  const [printOne, setPrintOne] = useState<FloorTable | null>(null);
+  const [slug, setSlug] = useState("");
+  const [restaurantName, setRestaurantName] = useState("");
 
   async function load() {
     if (!tenantId) return;
     const { data } = await supabase.from("floor_tables").select("*").eq("restaurant_id", tenantId).order("sort_order");
     if (data) setTables(data);
+  }
+
+  useEffect(() => {
+    if (!tenantId) return;
+    supabase.from("restaurants").select("slug, name").eq("id", tenantId).maybeSingle()
+      .then(({ data }) => { setSlug((data?.slug as string) ?? ""); setRestaurantName((data?.name as string) ?? ""); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId]);
+
+  // Enlace del QR de una mesa: lleva su código, no su nombre
+  const tableUrl = (t: FloorTable) =>
+    `${typeof window !== "undefined" ? window.location.origin : ""}/r/${slug}/menu?t=${t.qr_token}`;
+
+  // Nuevo código: el QR impreso anterior deja de funcionar
+  async function regenerate(t: FloorTable) {
+    if (!tenantId) return;
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    const token = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { error } = await supabase.from("floor_tables").update({ qr_token: token }).eq("id", t.id).eq("restaurant_id", tenantId);
+    if (error) { toast.error("No se pudo cambiar el código"); return; }
+    toast.success("Código cambiado: imprime el QR nuevo para esta mesa");
+    setQrTable({ ...t, qr_token: token });
+    load();
   }
   useEffect(() => {
     if (tenantId) load();
@@ -158,6 +188,9 @@ export default function TablesAdminPage() {
         <h1 className="font-display text-2xl font-medium tracking-tight">Mapa de Mesas</h1>
         <div className="flex-1" />
         <Link href="/floor"><Button variant="outline" size="sm"><Eye className="h-4 w-4 mr-1" /> Ver Salón</Button></Link>
+        <Button variant="outline" size="sm" disabled={!tables.some((t) => t.active)} onClick={() => setPrintAll(true)}>
+          <QrCode className="h-4 w-4 mr-1" /> QR de todas
+        </Button>
         <Button className="bg-primary hover:bg-primary/90" onClick={() => openDialog()}>
           <Plus className="h-4 w-4 mr-2" /> Nueva Mesa
         </Button>
@@ -206,6 +239,9 @@ export default function TablesAdminPage() {
                       <p className="text-xs text-muted-foreground capitalize">{zoneOf(t.zone).label} · {t.seats} pers.</p>
                     </div>
                     <div className="flex gap-1">
+                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setQrTable(t)} title="Código QR de la mesa">
+                        <QrCode className="h-3.5 w-3.5" />
+                      </Button>
                       <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => toggleTable(t)} title={t.active ? "Ocultar" : "Mostrar"}>
                         {t.active ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                       </Button>
@@ -223,6 +259,60 @@ export default function TablesAdminPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* QR de una mesa */}
+      <Dialog open={!!qrTable} onOpenChange={(o) => { if (!o) setQrTable(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>QR de {qrTable?.name}</DialogTitle></DialogHeader>
+          {qrTable && (
+            <div className="space-y-3">
+              {qrTable.qr_token ? (
+                <>
+                  <div className="mx-auto w-fit rounded-xl border bg-white p-4">
+                    <QRCodeSVG value={tableUrl(qrTable)} size={200} level="M" />
+                  </div>
+                  <p className="break-all text-center text-xs text-muted-foreground">{tableUrl(qrTable)}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Al escanearlo, el menú ya sabe que es <b>{qrTable.name}</b> y el cliente no puede cambiarla.
+                    Si alguien se lleva una foto del QR, cambia el código: el anterior deja de servir.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" className="flex-1" onClick={() => regenerate(qrTable)}>
+                      <RotateCcw className="mr-1.5 h-4 w-4" /> Cambiar código
+                    </Button>
+                    <Button className="flex-1" onClick={() => { setPrintAll(false); setPrintOne(qrTable); }}>
+                      <Printer className="mr-1.5 h-4 w-4" /> Imprimir
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Esta mesa aún no tiene código. Recarga la página.</p>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Hoja para imprimir: una mesa o todas */}
+      {(printAll || printOne) && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-white p-6 text-neutral-900 print:static print:p-0" style={{ colorScheme: "light" }}>
+          <div className="mb-4 flex items-center gap-2 print:hidden">
+            <p className="flex-1 text-sm text-neutral-600">Recorta cada QR y ponlo en su mesa.</p>
+            <Button onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" /> Imprimir</Button>
+            <Button variant="outline" onClick={() => { setPrintAll(false); setPrintOne(null); }}>Cerrar</Button>
+          </div>
+          <div id="receipt-content" className="print-wide grid grid-cols-2 gap-4 sm:grid-cols-3 print:grid-cols-3">
+            {(printOne ? [printOne] : tables.filter((t) => t.active && t.qr_token)).map((t) => (
+              <div key={t.id} className="flex break-inside-avoid flex-col items-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{restaurantName}</p>
+                <QRCodeSVG value={tableUrl(t)} size={150} level="M" />
+                <p className="text-xl font-bold">{t.name}</p>
+                <p className="text-center text-xs text-neutral-600">Escanea para ver el menú, pedir y llamar al mesero</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent>

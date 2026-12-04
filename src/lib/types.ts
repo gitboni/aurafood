@@ -57,6 +57,7 @@ export type PaymentDetails = {
 
 export type Order = {
   id: string;
+  restaurant_id?: string;
   order_number: number;
   customer_name: string | null;
   customer_table: string | null;
@@ -76,6 +77,10 @@ export type Order = {
   source: OrderSource;
   location_id: string | null;
   shift_id: string | null;
+  /** Cuándo se cobró (null = pedido QR por cobrar) */
+  paid_at?: string | null;
+  /** Si se cobró junto con otras cuentas: la orden que lleva la factura */
+  invoice_order_id?: string | null;
   ncf: string | null;
   ncf_type: NCFType | null;
   ncf_issued_at: string | null;
@@ -100,6 +105,8 @@ export type OrderItem = {
   id: string;
   order_id: string;
   product_id: string;
+  /** Si la línea es un combo: su id (product_id queda vacío) */
+  combo_id?: string | null;
   product_name: string;
   quantity: number;
   unit_price: number;
@@ -175,6 +182,8 @@ export type Settings = {
   enable_online_payment: boolean;
   enable_qr_tip: boolean;
   enable_qr_ordering: boolean;
+  /** Solo se puede pedir escaneando el QR propio de la mesa */
+  qr_require_table?: boolean;
   loyalty_enabled: boolean;
   loyalty_points_per_currency: number;
   manager_pin: string | null;
@@ -229,6 +238,8 @@ export type FloorTable = {
   active: boolean;
   sort_order: number;
   created_at: string;
+  /** Código del QR de la mesa (?t=...) */
+  qr_token?: string | null;
 };
 
 export type OrderType = "dine_in" | "takeout" | "delivery";

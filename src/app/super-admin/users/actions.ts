@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { randomPassword } from "@/lib/localdb/password";
 
 async function assertSuperAdmin() {
   const supabase = await createClient();
@@ -96,9 +97,8 @@ export async function resetUserPassword(
   let admin;
   try { admin = createAdminClient(); }
   catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Service role no configurado" }; }
-  const newPwd =
-    Math.random().toString(36).slice(2, 10) +
-    Math.random().toString(36).slice(2, 6).toUpperCase() + "!";
+  // Generador criptográfico (antes Math.random, predecible)
+  const newPwd = randomPassword(14) + "!";
   const { error } = await admin.auth.admin.updateUserById(userId, { password: newPwd });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/super-admin/users");

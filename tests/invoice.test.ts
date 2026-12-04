@@ -46,5 +46,5 @@ test("título fiscal según el NCF", () => {
 });
 
 test("texto apto para impresora térmica", () => {
-  assert.equal(toPrinterText("¡Gracias! Crédito Fiscal · Año"), "!Gracias! Credito Fiscal  Ano");
+  assert.equal(toPrinterText("¡Gracias! Crédito Fiscal · Año"), "!Gracias! Credito Fiscal - Ano");
 });

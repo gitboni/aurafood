@@ -60,8 +60,11 @@ export async function POST(request: NextRequest) {
     if (payment.status === "approved" && payment.external_reference) {
       await supabase
         .from("orders")
-        .update({ status: "pending" })
-        .eq("id", payment.external_reference);
+        // Pagado en línea: queda cobrado (caja ya no lo ve "por cobrar").
+        // No tiene turno de caja: el dinero entra por MercadoPago, no por la gaveta.
+        .update({ paid_at: new Date().toISOString(), payment_method: "card" })
+        .eq("id", payment.external_reference)
+        .is("paid_at", null);
     }
   }
 

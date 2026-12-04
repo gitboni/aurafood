@@ -15,6 +15,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { getSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/client";
 import { buildReceiptEscPos, printEscPos } from "@/lib/escpos";
+import { printReceiptOrders } from "@/lib/print/client";
 import { invoiceTitle, invoiceTotals, ncfNumber } from "@/lib/invoice";
 import { toast } from "sonner";
 
@@ -53,23 +54,44 @@ function Row({ label, value, strong = false, muted = false }: { label: string; v
 
 export function Receipt({
   order,
+  orderIds,
   paymentMethod,
   amountPaid,
+  autoPrinted = false,
   onClose,
 }: {
   order: Order;
+  /** Si la factura junta varias cuentas: todas sus órdenes */
+  orderIds?: string[];
   paymentMethod?: PaymentMethod;
   amountPaid?: number;
+  /** Ya se envió sola a la impresora de caja al cobrar */
+  autoPrinted?: boolean;
   onClose: () => void;
 }) {
   const restaurantId = (order as Order & { restaurant_id?: string }).restaurant_id;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [ncfExpires, setNcfExpires] = useState<string | null>(null);
+  const [netPrinter, setNetPrinter] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
   // Ajustes del restaurante de ESTA orden (antes se leían los del restaurante por defecto)
   useEffect(() => {
     getSettings(restaurantId).then(setSettings);
   }, [restaurantId]);
+
+  // ¿Hay impresora de red para facturas? Entonces "Imprimir" va directo a ella
+  useEffect(() => {
+    if (!restaurantId) return;
+    createClient().from("printers").select("name").eq("restaurant_id", restaurantId).eq("active", true).eq("prints_receipts", true).limit(1)
+      .then(({ data }) => setNetPrinter((data?.[0]?.name as string | undefined) ?? null));
+  }, [restaurantId]);
+
+  async function printNetwork() {
+    setSending(true);
+    await printReceiptOrders(orderIds?.length ? orderIds : [order.id], paymentMethod, amountPaid, true);
+    setSending(false);
+  }
 
   // Fecha de vencimiento de la secuencia NCF (obligatoria en el comprobante impreso)
   useEffect(() => {
@@ -127,12 +149,25 @@ export function Receipt({
       >
         {/* Barra de acciones (no se imprime) */}
         <div className="flex shrink-0 items-center gap-2 border-b bg-white p-3 print:hidden">
-          <Button onClick={() => window.print()} className="h-9 flex-1" size="sm">
-            <Printer className="mr-1.5 h-4 w-4" /> Imprimir
-          </Button>
-          <Button onClick={printThermal} variant="outline" className="h-9" size="sm" title="Impresora térmica ESC/POS por USB (o descarga .bin)">
-            <ReceiptText className="mr-1.5 h-4 w-4" /> Térmica
-          </Button>
+          {netPrinter ? (
+            <>
+              <Button onClick={printNetwork} disabled={sending} className="h-9 flex-1" size="sm" title={`Impresora: ${netPrinter}`}>
+                <Printer className="mr-1.5 h-4 w-4" /> {autoPrinted ? "Reimprimir" : "Imprimir"}
+              </Button>
+              <Button onClick={() => window.print()} variant="outline" className="h-9" size="sm" title="Imprimir desde el navegador (otra impresora o PDF)">
+                Navegador
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button onClick={() => window.print()} className="h-9 flex-1" size="sm">
+                <Printer className="mr-1.5 h-4 w-4" /> Imprimir
+              </Button>
+              <Button onClick={printThermal} variant="outline" className="h-9" size="sm" title="Impresora térmica ESC/POS por USB (o descarga .bin)">
+                <ReceiptText className="mr-1.5 h-4 w-4" /> Térmica
+              </Button>
+            </>
+          )}
           <Button onClick={onClose} variant="ghost" className="h-9 w-9 p-0" size="sm" aria-label="Cerrar">
             <X className="h-4 w-4" />
           </Button>

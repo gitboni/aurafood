@@ -8,6 +8,13 @@ import path from "node:path";
 import fs from "node:fs";
 import { COLUMN_MIGRATIONS, SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
 import { seedIfEmpty } from "./seed";
+import { hashPassword } from "./password";
+import { randomBytes } from "node:crypto";
+
+/** Código del QR de una mesa: 12 caracteres hex, imposible de adivinar a mano. */
+export function newTableToken(): string {
+  return randomBytes(6).toString("hex");
+}
 
 // Tipos mínimos de node:sqlite (@types/node 20 aún no los trae).
 export type SqlValue = string | number | bigint | null | Uint8Array;
@@ -95,6 +102,24 @@ export function getStore(): Store {
   db.exec(`CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT)`);
   db.prepare(`INSERT INTO _meta (key, value) VALUES ('schema_version', ?)
               ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(String(SCHEMA_VERSION));
+
+  // Órdenes anteriores a paid_at: las del POS y las QR con turno ya están cobradas
+  db.exec(`UPDATE orders SET paid_at = COALESCE(updated_at, created_at)
+           WHERE paid_at IS NULL AND status <> 'cancelled' AND (source <> 'qr' OR shift_id IS NOT NULL)`);
+
+  // Mesas sin código de QR: se les asigna uno
+  const noToken = db.prepare(`SELECT id FROM floor_tables WHERE qr_token IS NULL OR qr_token = ''`).all() as { id: string }[];
+  for (const t of noToken) db.prepare(`UPDATE floor_tables SET qr_token = ? WHERE id = ?`).run(newTableToken(), t.id);
+
+  // PIN de gerente antiguo en texto plano (settings.manager_pin) → manager_pins cifrado
+  const plain = db.prepare(`SELECT restaurant_id, manager_pin FROM settings WHERE manager_pin IS NOT NULL AND manager_pin <> ''`).all() as { restaurant_id: string; manager_pin: string }[];
+  for (const r of plain) {
+    if (r.restaurant_id && /^\d{4,6}$/.test(String(r.manager_pin))) {
+      db.prepare(`INSERT INTO manager_pins (restaurant_id, pin_hash) VALUES (?, ?) ON CONFLICT(restaurant_id) DO NOTHING`)
+        .run(r.restaurant_id, hashPassword(String(r.manager_pin)));
+    }
+  }
+  if (plain.length) db.exec(`UPDATE settings SET manager_pin = NULL`);
 
   seedIfEmpty(db, path.dirname(file));
 

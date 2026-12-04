@@ -112,7 +112,7 @@ export function toPrinterText(s: string): string {
     .replace(/[¿]/g, "?")
     .replace(/[ñ]/g, "n")
     .replace(/[Ñ]/g, "N")
-    .replace(/[–—]/g, "-")
+    .replace(/[–—·]/g, "-")
     .replace(/[•●]/g, "*")
     .replace(/[^\x00-\x7F]/g, "");
 }

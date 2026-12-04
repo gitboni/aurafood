@@ -9,7 +9,7 @@
 // ============================================================
 
 import type { Filter } from "./builder";
-import { db, type SqlValue } from "./db";
+import { db, newTableToken, type SqlValue } from "./db";
 import { ADMIN_WRITE_TABLES, CATALOG_TABLES, PRIVATE_TABLES, TENANT_TABLES } from "./schema";
 import { DbFailure } from "./errors";
 
@@ -97,14 +97,15 @@ export function scopeFor(ctx: AuthCtx, table: string, op: Op): Scope {
       }
       return DENY();
     }
-    if (op === "insert" && (table === "orders" || table === "order_items")) return { filters: [eq("restaurant_id", tenant)] };
-    return DENY();
+    // Los pedidos QR se crean solo por /api/orders/qr, que calcula los precios en el servidor
+    return DENY(op === "insert" && (table === "orders" || table === "order_items") ? "Los pedidos del menú se crean por /api/orders/qr" : undefined);
   }
 
   // Usuario autenticado de un restaurante
   if (op !== "select") {
     if (table === "audit_log" && op !== "insert") return DENY("audit_log es de solo lectura");
     if (table === "day_closures" && op !== "insert") return DENY("Un cierre del día no se puede modificar");
+    if (table === "print_jobs") return DENY("La cola de impresión se gestiona por /api/print");
     if (ADMIN_WRITE_TABLES.has(table) && role !== "admin") return DENY("Solo un administrador puede modificar esto");
   }
   return { filters: [eq("restaurant_id", tenant)] };
@@ -125,6 +126,11 @@ export function checkWrite(ctx: AuthCtx, table: string, op: "insert" | "update",
       throw new DbFailure(`Cannot insert into ${table} without restaurant_id (no tenant context)`, "P0001");
     }
   }
+
+  // El PIN del gerente solo se cambia por RPC (set_manager_pin), cifrado
+  if (table === "settings") delete row.manager_pin;
+  // Cada mesa nueva nace con su código de QR
+  if (table === "floor_tables" && op === "insert" && !row.qr_token) row.qr_token = newTableToken();
 
   if (ctx.kind === "service" || isSuper(ctx)) return;
 
@@ -156,6 +162,11 @@ export function checkWrite(ctx: AuthCtx, table: string, op: "insert" | "update",
 
 /** Oculta columnas sensibles según quién lee. */
 export function redact(ctx: AuthCtx, table: string, row: Record<string, any>): Record<string, any> {
+  if (table === "settings" && "manager_pin" in row) {
+    const rest = { ...row };
+    delete rest.manager_pin;
+    row = rest;
+  }
   if (ctx.kind === "service" || isSuper(ctx)) return row;
   if (table === "restaurants") {
     const rest = { ...row };

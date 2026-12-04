@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { dayBoundsInTz, dayKeyInTz, safeTz } from "@/lib/tz";
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
@@ -9,19 +10,20 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
-  const date = url.searchParams.get("date") || new Date().toISOString().split("T")[0];
+  // Día y horas en la zona del restaurante (el navegador la envía), no la del
+  // servidor: en Vercel es UTC y a partir de las 20:00 en RD "hoy" era mañana.
+  const tz = safeTz(url.searchParams.get("tz"));
+  const dateParam = url.searchParams.get("date");
+  const date = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : dayKeyInTz(new Date(), tz);
   const format = url.searchParams.get("format") || "csv";
   const restaurantId = url.searchParams.get("restaurant_id");
 
   let startISO: string, endISO: string;
-  if (from && to) {
-    startISO = from;
-    endISO = to;
+  if (from && to && !isNaN(Date.parse(from)) && !isNaN(Date.parse(to))) {
+    startISO = new Date(from).toISOString();
+    endISO = new Date(to).toISOString();
   } else {
-    const start = new Date(date); start.setHours(0, 0, 0, 0);
-    const end = new Date(date); end.setHours(23, 59, 59, 999);
-    startISO = start.toISOString();
-    endISO = end.toISOString();
+    ({ startISO, endISO } = dayBoundsInTz(date, tz));
   }
 
   // Multi-tenant: filtrar por restaurant_id si se provee.
@@ -42,13 +44,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "No hay órdenes para este rango" }, { status: 404 });
   }
 
-  const filenameTag = from ? `${startISO.split("T")[0]}_${endISO.split("T")[0]}` : date;
+  const filenameTag = from
+    ? `${dayKeyInTz(new Date(startISO), tz)}_${dayKeyInTz(new Date(endISO), tz)}`
+    : date;
 
   if (format === "csv") {
-    const headers = ["Orden", "Hora", "Cliente", "Mesa", "Origen", "Estado", "Subtotal", "Descuento", "Propina", "Total", "Método Pago", "Productos"];
+    const headers = ["Orden", "Fecha", "Hora", "Cliente", "Mesa", "Origen", "Estado", "Subtotal", "Descuento", "Propina", "Total", "Método Pago", "Productos"];
     const rows = orders.map((o) => [
       o.order_number,
-      new Date(o.created_at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }),
+      dayKeyInTz(new Date(o.created_at), tz),
+      new Date(o.created_at).toLocaleTimeString("es-DO", { hour: "2-digit", minute: "2-digit", timeZone: tz }),
       o.customer_name || "",
       o.customer_table || "",
       o.source === "qr" ? "QR" : "POS",
@@ -61,7 +66,14 @@ export async function GET(request: NextRequest) {
       (o.order_items || []).map((i: { quantity: number; product_name: string }) => `${i.quantity}x ${i.product_name}`).join(" | "),
     ]);
 
-    const csv = [headers.join(","), ...rows.map((r) => r.map((v) => `"${v}"`).join(","))].join("\n");
+    // Comillas escapadas y sin fórmulas: un nombre como =HYPERLINK(...) no se ejecuta en Excel
+    const cell = (v: unknown) => {
+      let s = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(s) && isNaN(Number(s))) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    // BOM para que Excel lea bien los acentos
+    const csv = "﻿" + [headers.join(","), ...rows.map((r) => r.map(cell).join(","))].join("\n");
 
     return new NextResponse(csv, {
       headers: {

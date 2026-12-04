@@ -66,6 +66,14 @@ En modo Supabase, ejecuta además una vez en el SQL Editor:
 - `supabase-production.sql`: rendimientos, unidades de compra y preparaciones (página Producción).
 - `supabase-cash.sql`: conteo por billetes en el corte y cierre del día.
 - `supabase-cashier-pins.sql`: códigos de cajero (requiere `pgcrypto`, activa por defecto en Supabase).
+- `supabase-manager-pin.sql`: PIN del gerente cifrado y comprobado en el servidor (mueve los PIN existentes).
+- `supabase-table-qr.sql`: código propio por mesa para el QR y la opción "Exigir el QR de la mesa".
+- `supabase-printers.sql`: impresoras de red y cola de impresión (ver "Impresión").
+- `supabase-order-payment.sql`: cobro separado del estado de cocina (`paid_at`) y factura única al cobrar una mesa (`invoice_order_id`).
+- `supabase-service-calls.sql`: llamadas desde la mesa (mesero / cuenta) y tiempo real del catálogo para los agotados en vivo del menú.
+- `supabase-qr-orders.sql`: quita el permiso de crear pedidos directamente desde el menú público. Ejecútalo **después** de desplegar la versión que usa `/api/orders/qr`.
+
+En Vercel, define `APP_TIMEZONE` (por defecto `America/Santo_Domingo`) para la exportación de reportes.
 
 ## Caja: turnos, corte y cierre del día
 
@@ -78,6 +86,40 @@ En modo Supabase, ejecuta además una vez en el SQL Editor:
 6. **Cierre del día (reporte Z):** lista los días con ventas pendientes de cerrar (también días anteriores) y el historial de cierres. Panel → Cierre del día. Consolida ventas por forma de pago, ITBIS, descuentos, propinas, reembolsos, anulaciones, cortes por cajero, NCF emitidos y productos más vendidos. No deja cerrar con cajas abiertas, avisa de ventas fuera de turno y de pedidos QR sin cobrar, y guarda una foto que no se puede modificar.
 
 En modo SQLite estas columnas y tablas se crean solas al arrancar.
+
+## Flujo de una orden
+
+- **POS:** se cobra al crearla (queda cobrada) y pasa a cocina: Recibido → Preparando → Listo → Entregado.
+- **Pedido QR:** entra sin cobrar y cocina lo prepara igual. En el POS, pestaña **Órdenes QR** (filtro **Por cobrar** por defecto, con el número en la pestaña), se cobra uno o la **mesa completa**:
+  - una sola factura y **un solo NCF** por cobro; las demás cuentas quedan enlazadas a esa factura;
+  - nunca se cobra dos veces: si otra caja ya lo cobró, se avisa y no se gasta NCF;
+  - cobrar no saca el pedido de cocina: solo pasa a Entregado si ya estaba Listo;
+  - los cobrados muestran **Reimprimir** (misma factura y NCF);
+  - también aparecen los pedidos de días anteriores que siguen sin cobrar.
+
+## Impresión (impresoras térmicas de red)
+
+Panel → **Impresoras**. Cada impresora tiene IP, puerto (9100), papel de 58 u 80 mm y qué imprime:
+
+- **Facturas:** salen solas al cobrar (POS o pedido QR), con apertura de la **gaveta** en efectivo. Si se imprime otra vez sale como **COPIA** y no abre la gaveta.
+- **Comandas:** cada pedido nuevo (caja o QR) se imprime **una sola vez** en cada estación. Con categorías se reparte: por ejemplo Cocina = todo menos Bebidas, Bar = Bebidas. Los combos muestran a cada estación solo lo que le toca preparar; salen las opciones elegidas y la nota del pedido.
+- Cocina tiene **Reimprimir** en cada comanda (sale marcada como REIMPRESIÓN).
+- Si una impresora falla (apagada, sin papel, sin red), el trabajo queda en la **cola**, se **reintenta solo** cada 30 s durante 30 min, y el POS, cocina y salón muestran un aviso rojo con **Reintentar**.
+- **Probar** imprime una hoja de prueba para comprobar la IP y el ancho de papel.
+
+Imprime el **servidor** (la computadora donde corre AuraFood), así que funciona desde cualquier tablet o teléfono, pero la impresora debe estar en la **misma red** que ese servidor y con **IP fija**. Con la app en Vercel el servidor no llega a la red del local.
+
+Sin impresoras de red, sigue disponible la impresión USB desde Chrome y el diálogo del navegador.
+
+## Menú del cliente (QR)
+
+- **Llamar al mesero / Pedir la cuenta:** botones en el menú y en el seguimiento. El personal los ve en la campana de la barra superior del POS, cocina y salón (con sonido), y los marca como atendidos.
+- **Agotados en vivo:** si se agota un producto o combo, desaparece del menú al instante y se quita del carrito con un aviso.
+- **Mis pedidos:** el teléfono recuerda los pedidos recientes (estado, ver, **Repetir** con los precios de hoy) y el nombre, teléfono y mesa del cliente.
+- **Pedir algo más:** desde el seguimiento vuelve al menú con la mesa puesta.
+- **QR por mesa (seguro):** Panel → Mesas → **QR de todas** imprime un QR por mesa con un código propio (`?t=...`). El menú sabe la mesa y el cliente no puede cambiarla; pedidos y llamadas usan la mesa del código. Si se filtra una foto del QR, **Cambiar código** invalida el anterior. En Ajustes, **Exigir el QR de la mesa** obliga a escanearlo para pedir y llamar.
+- **Frenos:** 6 pedidos válidos cada 10 min por teléfono y 10 llamadas cada 10 min; las opciones obligatorias (p. ej. término de la carne) y el máximo por grupo se validan en el servidor.
+- **Aviso cuando esté listo:** sonido, vibración y título de la pestaña (y notificación si el navegador la permite) cuando cocina marca el pedido como listo.
 
 ## Producción e inventario
 

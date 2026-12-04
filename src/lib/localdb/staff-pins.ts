@@ -61,6 +61,63 @@ export function staffPinStatus(ctx: AuthCtx, args: Record<string, unknown>): DbR
 // Límite de intentos por restaurante: 5 fallos → 1 minuto de espera
 const failures = new Map<string, { n: number; until: number }>();
 
+function checkLock(key: string) {
+  const lock = failures.get(key);
+  if (lock && lock.n >= 5 && Date.now() < lock.until) {
+    throw new DbFailure("Demasiados intentos. Espera un minuto.", "P0001", 429);
+  }
+}
+function countFailure(key: string) {
+  const cur = failures.get(key);
+  failures.set(key, { n: (cur && Date.now() < cur.until ? cur.n : 0) + 1, until: Date.now() + 60_000 });
+}
+
+// ── PIN del gerente (uno por restaurante, en manager_pins) ──
+
+/** Asigna o borra (p_pin = null) el PIN del gerente. Solo administradores. */
+export function setManagerPin(ctx: AuthCtx, args: Record<string, unknown>): DbResult {
+  const restaurantId = String(args.p_restaurant_id ?? "");
+  const pin = args.p_pin == null || args.p_pin === "" ? null : String(args.p_pin);
+  tenantGuard(ctx, restaurantId);
+  if (ctx.kind === "user" && !["admin", "super_admin"].includes(ctx.profile?.role ?? "")) {
+    throw new DbFailure("Solo un administrador puede cambiar el PIN", "42501", 403);
+  }
+  if (pin === null) {
+    db().prepare(`DELETE FROM manager_pins WHERE restaurant_id = ?`).run(restaurantId);
+    return okResult(true);
+  }
+  if (!PIN_RE.test(pin)) throw new DbFailure("El PIN debe tener de 4 a 6 dígitos", "22023", 400);
+  db().prepare(
+    `INSERT INTO manager_pins (restaurant_id, pin_hash, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(restaurant_id) DO UPDATE SET pin_hash = excluded.pin_hash, updated_at = excluded.updated_at`
+  ).run(restaurantId, hashPassword(pin), nowIso());
+  return okResult(true);
+}
+
+/** ¿Tiene el restaurante PIN de gerente? */
+export function managerPinStatus(ctx: AuthCtx, args: Record<string, unknown>): DbResult {
+  const restaurantId = String(args.p_restaurant_id ?? "");
+  tenantGuard(ctx, restaurantId);
+  return okResult(!!db().prepare(`SELECT 1 AS ok FROM manager_pins WHERE restaurant_id = ?`).get(restaurantId));
+}
+
+/** Comprueba el PIN del gerente. Devuelve { configured, ok }. */
+export function verifyManagerPin(ctx: AuthCtx, args: Record<string, unknown>): DbResult {
+  const restaurantId = String(args.p_restaurant_id ?? "");
+  const pin = String(args.p_pin ?? "");
+  tenantGuard(ctx, restaurantId);
+  const key = `mgr:${restaurantId}`;
+  checkLock(key);
+  const row = db().prepare(`SELECT pin_hash FROM manager_pins WHERE restaurant_id = ?`).get(restaurantId);
+  if (!row) return okResult({ configured: false, ok: false });
+  if (PIN_RE.test(pin) && verifyPassword(pin, String(row.pin_hash))) {
+    failures.delete(key);
+    return okResult({ configured: true, ok: true });
+  }
+  countFailure(key);
+  return okResult({ configured: true, ok: false });
+}
+
 /** Identifica al cajero por su código. Devuelve { user_id, display_name, role }. */
 export function verifyStaffPin(ctx: AuthCtx, args: Record<string, unknown>): DbResult {
   const restaurantId = String(args.p_restaurant_id ?? "");

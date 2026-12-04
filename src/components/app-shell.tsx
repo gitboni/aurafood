@@ -12,7 +12,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BarChart3, CalendarCheck, Calculator, ChefHat, Factory, Clock, FileText, History, LayoutDashboard, LayoutGrid,
-  LogOut, MapPin, Megaphone, Menu as MenuIcon, Monitor, Package, Package2, QrCode, Settings,
+  LogOut, MapPin, Megaphone, Menu as MenuIcon, Monitor, Package, Package2, Printer, QrCode, Settings,
   ShieldCheck, ShoppingBag, UserCheck, Sliders, Store, Table2, TrendingUp, UserCircle, Users, type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -67,6 +67,7 @@ const ADMIN_NAV: Group[] = [
       { href: "/admin/locations", label: "Sucursales", icon: MapPin },
       { href: "/admin/users", label: "Usuarios", icon: Users },
       { href: "/admin/ncf", label: "Comprobantes NCF", icon: FileText },
+      { href: "/admin/printers", label: "Impresoras", icon: Printer },
       { href: "/admin/settings", label: "Ajustes", icon: Settings },
       { href: "/admin/audit", label: "Auditoría", icon: History },
     ],

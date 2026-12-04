@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Order } from "@/lib/types";
-import { Clock, ChefHat, CheckCircle2, PackageCheck, Loader2, Timer } from "lucide-react";
+import { Clock, ChefHat, CheckCircle2, PackageCheck, Loader2, Timer, Bell, BellRing, Plus } from "lucide-react";
+import { TableService } from "@/components/table-service";
+import { getMyCustomer, saveMyCustomer } from "@/lib/my-orders";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,12 +54,43 @@ const STATUS_MAP = {
   },
 };
 
+// Aviso sonoro corto (tres tonos). Solo suena si el cliente tocó antes
+// "Avisarme cuando esté listo": los navegadores exigen un toque previo.
+let audioCtx: AudioContext | null = null;
+function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    audioCtx ??= new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch { /* sin audio */ }
+}
+function chime() {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [880, 1175, 1568].forEach((f, i) => {
+    const osc = audioCtx!.createOscillator();
+    const gain = audioCtx!.createGain();
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t0 + i * 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.3, t0 + i * 0.22 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.22 + 0.2);
+    osc.connect(gain).connect(audioCtx!.destination);
+    osc.start(t0 + i * 0.22);
+    osc.stop(t0 + i * 0.22 + 0.22);
+  });
+}
+
 export default function OrderTrackingPage() {
   const params = useParams();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [avgPrepMin, setAvgPrepMin] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
+  const [slug, setSlug] = useState<string | null>(null);
+  const [table, setTable] = useState("");
+  const [tableToken, setTableToken] = useState<string | null>(null);
+  const [alertOn, setAlertOn] = useState(false);
+  const prevStatus = useRef<string | null>(null);
   const supabase = createClient();
 
   async function loadOrder() {
@@ -69,12 +102,50 @@ export default function OrderTrackingPage() {
 
     if (data) {
       setOrder(data);
+      setTable((t) => t || data.customer_table || (data.restaurant_id ? getMyCustomer(data.restaurant_id).table : ""));
+      if (data.restaurant_id) {
+        const saved = getMyCustomer(data.restaurant_id);
+        if (saved.token && saved.token_at && Date.now() - saved.token_at < 3 * 3600_000) setTableToken(saved.token);
+      }
       // El ETA se calcula con las órdenes del MISMO restaurante.
       // El cliente anon no conoce el tenant de antemano, lo sacamos
       // de su propia orden (que sí puede leer por el UUID del link).
-      if (data.restaurant_id) loadAvgPrep(data.restaurant_id);
+      if (data.restaurant_id) {
+        loadAvgPrep(data.restaurant_id);
+        supabase.from("restaurants").select("slug").eq("id", data.restaurant_id).maybeSingle()
+          .then(({ data: r }) => setSlug((r?.slug as string) ?? null));
+      }
     }
     setLoading(false);
+  }
+
+  // Aviso cuando cocina marca el pedido como listo
+  useEffect(() => {
+    if (!order) return;
+    const before = prevStatus.current;
+    prevStatus.current = order.status;
+    if (before && before !== "ready" && order.status === "ready") {
+      chime();
+      try { navigator.vibrate?.([300, 150, 300, 150, 300]); } catch { /* sin vibración */ }
+      if (alertOn && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
+        try { new Notification("¡Tu pedido está listo!", { body: `Pedido #${order.order_number}` }); } catch { /* algunos móviles no lo permiten fuera de un service worker */ }
+      }
+      const original = document.title;
+      document.title = "¡Listo! · Tu pedido";
+      const restore = () => { document.title = original; };
+      window.addEventListener("focus", restore, { once: true });
+      setTimeout(restore, 30_000);
+    }
+  }, [order, alertOn]);
+
+  async function enableAlert() {
+    unlockAudio();
+    setAlertOn(true);
+    try {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+    } catch { /* sin notificaciones: queda el sonido y la vibración */ }
   }
 
   // Average prep time from the last 20 delivered orders (de este restaurante)
@@ -173,7 +244,9 @@ export default function OrderTrackingPage() {
             </div>
             <div className="text-center">
               <h2 className={`text-2xl font-bold ${status.color}`}>{status.label}</h2>
-              <p className="text-muted-foreground mt-1">{status.description}</p>
+              <p className="text-muted-foreground mt-1">
+                {order.status === "ready" && order.customer_table ? "Te lo llevamos a la mesa" : status.description}
+              </p>
             </div>
             <div className="text-4xl font-bold">#{order.order_number}</div>
           </CardContent>
@@ -198,6 +271,19 @@ export default function OrderTrackingPage() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Aviso cuando esté listo */}
+        {(order.status === "pending" || order.status === "preparing") && (
+          alertOn ? (
+            <p className="flex items-center justify-center gap-2 text-sm text-success">
+              <BellRing className="h-4 w-4" /> Te avisaremos con un sonido cuando esté listo. Deja esta página abierta.
+            </p>
+          ) : (
+            <Button variant="outline" className="w-full gap-2" onClick={enableAlert}>
+              <Bell className="h-4 w-4" /> Avisarme cuando esté listo
+            </Button>
+          )
         )}
 
         {/* Progress Steps */}
@@ -244,11 +330,32 @@ export default function OrderTrackingPage() {
           </CardContent>
         </Card>
 
-        <div className="text-center">
-          <Link href="/menu">
-            <Button variant="outline">Volver al menú</Button>
-          </Link>
-        </div>
+        {/* Servicio en la mesa */}
+        {order.status !== "cancelled" && (
+          <TableService
+            restaurantId={order.restaurant_id ?? null}
+            table={table}
+            tableToken={tableToken}
+            locked={!!tableToken}
+            orderId={order.id}
+            onTableChange={(t) => {
+              setTable(t);
+              if (order.restaurant_id) saveMyCustomer(order.restaurant_id, { ...getMyCustomer(order.restaurant_id), table: t });
+            }}
+          />
+        )}
+
+        {/* Otra ronda: vuelve al menú del restaurante con la mesa puesta */}
+        <Link
+          href={slug
+            ? `/r/${slug}/menu${tableToken ? `?t=${encodeURIComponent(tableToken)}` : table ? `?mesa=${encodeURIComponent(table)}` : ""}`
+            : "/menu"}
+          className="block"
+        >
+          <Button className="w-full gap-2 bg-primary hover:bg-primary/90">
+            <Plus className="h-4 w-4" /> Pedir algo más
+          </Button>
+        </Link>
       </div>
     </main>
   );

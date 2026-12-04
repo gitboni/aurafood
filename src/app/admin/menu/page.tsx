@@ -898,9 +898,10 @@ export default function AdminMenuPage() {
               onClick={() => setShowTableQRs(!showTableQRs)}
             >
               <div>
-                <p className="font-semibold text-sm">QR individuales por mesa</p>
+                <p className="font-semibold text-sm">QR rápidos numerados (sin código)</p>
                 <p className="text-xs text-muted-foreground">
-                  El número de mesa se rellena automáticamente al escanear
+                  Rellenan el número de mesa, pero el cliente puede cambiarlo. Para QR seguros, uno por mesa
+                  y que no se pueden falsificar, usa Panel → <a href="/admin/tables" className="underline text-primary">Mesas</a> → QR de todas.
                 </p>
               </div>
               {showTableQRs ? (

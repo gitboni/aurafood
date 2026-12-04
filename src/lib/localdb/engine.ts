@@ -20,7 +20,7 @@ import { okResult, errResult, type DbResult, type QuerySpec, type Filter } from 
 import { scopeFor, checkWrite, redact, type AuthCtx, type ScopeFilter } from "./policies";
 import { emitChange } from "./events";
 import { DbFailure } from "./errors";
-import { setStaffPin, staffPinStatus, verifyStaffPin } from "./staff-pins";
+import { managerPinStatus, setManagerPin, setStaffPin, staffPinStatus, verifyManagerPin, verifyStaffPin } from "./staff-pins";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -515,6 +515,9 @@ export function rpc(ctx: AuthCtx, fn: string, args: Record<string, unknown>): Db
     if (fn === "set_staff_pin") return setStaffPin(ctx, args);
     if (fn === "verify_staff_pin") return verifyStaffPin(ctx, args);
     if (fn === "staff_pin_status") return staffPinStatus(ctx, args);
+    if (fn === "set_manager_pin") return setManagerPin(ctx, args);
+    if (fn === "verify_manager_pin") return verifyManagerPin(ctx, args);
+    if (fn === "manager_pin_status") return managerPinStatus(ctx, args);
     throw new DbFailure(`Could not find the function public.${fn}`, "PGRST202", 404);
   } catch (e) {
     if (e instanceof DbFailure) return errResult(e.message, e.code, e.status);

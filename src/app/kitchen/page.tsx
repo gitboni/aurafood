@@ -22,6 +22,8 @@ import { CancelDialog } from "@/components/cancel-dialog";
 import { ManagerPinDialog } from "@/components/manager-pin-dialog";
 import { LowStockAlert } from "@/components/low-stock-alert";
 import { autoPrintEscPos, buildKitchenTicket, pairPrinter } from "@/lib/escpos";
+import { printKitchenOrder } from "@/lib/print/client";
+import { mesaLabel } from "@/lib/table-label";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useTenantId } from "@/lib/tenant-client";
@@ -58,6 +60,7 @@ export default function KitchenPage() {
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [pinTarget, setPinTarget] = useState<string | null>(null);
   const [autoPrint, setAutoPrint] = useState(false);
+  const [netKitchen, setNetKitchen] = useState(false);
   const prevCountRef = useRef(0);
   // Ref so the realtime callback always reads the latest value without re-subscribing
   const soundEnabledRef = useRef(true);
@@ -142,12 +145,18 @@ export default function KitchenPage() {
 
   useEffect(() => {
     if (!tenantId) return;
-    supabase.from("settings").select("auto_print_kitchen").eq("restaurant_id", tenantId).maybeSingle()
-      .then(({ data }) => {
-        const on = !!data?.auto_print_kitchen;
-        autoPrintRef.current = on;
-        setAutoPrint(on);
-      });
+    // Con impresoras de red imprime el servidor; la impresión USB de esta
+    // pantalla solo se usa si no hay ninguna (así no sale doble).
+    Promise.all([
+      supabase.from("settings").select("auto_print_kitchen").eq("restaurant_id", tenantId).maybeSingle(),
+      supabase.from("printers").select("id").eq("restaurant_id", tenantId).eq("active", true).eq("prints_kitchen", true).limit(1),
+    ]).then(([{ data }, { data: net }]) => {
+      const hasNet = !!net?.length;
+      const on = !!data?.auto_print_kitchen && !hasNet;
+      autoPrintRef.current = on;
+      setAutoPrint(on);
+      setNetKitchen(hasNet);
+    });
 
     loadOrders();
 
@@ -289,6 +298,7 @@ export default function KitchenPage() {
                 color="border-warning/60"
                 timeSince={timeSince}
                 onCancel={() => setPinTarget(order.id)}
+                onReprint={netKitchen ? () => printKitchenOrder(order.id, true) : undefined}
                 actions={
                   <Button
                     className="w-full bg-info hover:bg-info/90 transition-transform hover:scale-105"
@@ -315,6 +325,7 @@ export default function KitchenPage() {
                 color="border-info/60"
                 timeSince={timeSince}
                 onCancel={() => setPinTarget(order.id)}
+                onReprint={netKitchen ? () => printKitchenOrder(order.id, true) : undefined}
                 actions={
                   <Button
                     className="w-full bg-success hover:bg-success/90 transition-transform hover:scale-105"
@@ -397,12 +408,15 @@ function OrderCard({
   color,
   timeSince,
   onCancel,
+  onReprint,
   actions,
 }: {
   order: Order;
   color: string;
   timeSince: (d: string) => string;
   onCancel: () => void;
+  /** Reimprimir la comanda en la impresora de red (si hay) */
+  onReprint?: () => void;
   actions: React.ReactNode;
 }) {
   // Ticket aging: glanceable priority cue (gris <5m · ámbar 5-10m · rojo >10m)
@@ -423,6 +437,17 @@ function OrderCard({
             <Badge variant="outline" className={ageClass}>
               {timeSince(order.created_at)}
             </Badge>
+            {onReprint && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted"
+                onClick={onReprint}
+                title="Reimprimir comanda"
+              >
+                <Printer className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               size="icon"
               variant="ghost"
@@ -436,7 +461,7 @@ function OrderCard({
         </div>
         <div className="flex gap-2 text-sm text-muted-foreground">
           {order.customer_name && <span>{order.customer_name}</span>}
-          {order.customer_table && <span>Mesa {order.customer_table}</span>}
+          {order.customer_table && <span>{mesaLabel(order.customer_table)}</span>}
           <Badge
             variant="outline"
             className={`text-xs ${
